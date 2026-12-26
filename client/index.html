@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="uz-Latn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070b16">
+  <meta name="description" content="Ikki kishilik onlayn poyga. Yutqazgan hazil topshiriq bajaradi!">
+  <meta property="og:title" content="Juftlik poygasi 🏁">
+  <meta property="og:description" content="Seni poygaga chaqirishyapti! Yutqazgan topshiriq bajaradi.">
+  <title>Juftlik poygasi</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Crect width='4' height='4' fill='%23ffe14a'/%3E%3Cpath d='M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM3 1h1v1H3zM0 2h1v1H0zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3z' fill='%23070b16'/%3E%3C/svg%3E">
+</head>
+<body data-screen="home">
+  <canvas id="game" aria-label="Poyga maydoni"></canvas>
+
+  <!-- KIRISH -->
+  <main class="screen" id="screen-home">
+    <header class="brand">
+      <div class="flag" aria-hidden="true"></div>
+      <h1>Juftlik <span>poygasi</span></h1>
+      <p>Yutqazgan topshiriq bajaradi!</p>
+    </header>
+
+    <form class="panel" id="home-form" novalidate>
+      <p class="notice" id="home-notice" role="alert" hidden></p>
+
+      <label class="field">
+        <span>Ismingiz</span>
+        <input id="name" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" placeholder="Masalan: Aziz">
+      </label>
+
+      <fieldset class="field">
+        <legend>Kim haydaydi?</legend>
+        <div class="genders">
+          <button type="button" class="gender" data-gender="yigit" aria-pressed="false"><canvas data-size="56"></canvas>Yigit</button>
+          <button type="button" class="gender" data-gender="qiz" aria-pressed="false"><canvas data-size="56"></canvas>Qiz</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Mashina rangi: <b id="color-name"></b></legend>
+        <div class="garage">
+          <canvas id="car-preview" width="140" height="200" aria-hidden="true"></canvas>
+          <div class="colors" id="colors"></div>
+        </div>
+      </fieldset>
+
+      <button type="submit" class="btn yellow" id="btn-invite" hidden></button>
+      <button type="submit" class="btn yellow" id="btn-create">Xona yaratish</button>
+      <div class="join" id="join-row">
+        <input id="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Kod" aria-label="Xona kodi">
+        <button type="submit" class="btn blue" id="btn-join">Qo‘shilish</button>
+      </div>
+      <button type="submit" class="btn plain" id="btn-solo">Kompyuter bilan poyga</button>
+    </form>
+  </main>
+
+  <!-- XONA -->
+  <main class="screen" id="screen-lobby" hidden>
+    <section class="panel">
+      <p class="notice" id="lobby-notice" role="status" hidden></p>
+      <div class="code-block">
+        <span>Xona kodi</span>
+        <strong class="code" id="lobby-code"></strong>
+      </div>
+      <div class="row" id="lobby-invite">
+        <button class="btn blue" id="btn-share">Havolani yuborish</button>
+        <button class="btn plain" id="btn-copy">Nusxalash</button>
+      </div>
+      <div class="players" data-players></div>
+      <button class="btn green" id="btn-ready">Tayyorman</button>
+      <p class="hint" id="lobby-hint"></p>
+      <ul class="tips">
+        <li><b>NITRO</b> tugmasini bosib turing. ⚡ bakni to‘ldiradi.</li>
+        <li>Burilishda <b>yashil yo‘lak</b> tezroq.</li>
+        <li>Raqib <b>orqasidan</b> yuring: tezlashasiz, nitro to‘ladi.</li>
+        <li>«KETDIK!» chiqqan zahoti NITRO bossangiz, <b>zo‘r start</b>.</li>
+      </ul>
+      <button class="btn plain" data-leave>Xonadan chiqish</button>
+    </section>
+  </main>
+
+  <!-- POYGA -->
+  <div id="screen-race" hidden>
+    <div class="hud">
+      <button class="icon" id="btn-quit" aria-label="Poygadan chiqish">✕</button>
+      <div class="hud-rows">
+        <div class="hud-row" id="hud-me"><canvas data-size="30"></canvas><b class="hud-name"></b><i class="hud-bar"></i><span class="hud-left"></span></div>
+        <div class="hud-row" id="hud-peer"><canvas data-size="30"></canvas><b class="hud-name"></b><i class="hud-bar"></i><span class="hud-left"></span></div>
+      </div>
+    </div>
+    <p class="hud-banner" id="hud-banner" role="status" hidden></p>
+    <div class="hud-big" id="hud-big" aria-live="assertive"></div>
+    <p class="hud-toast" id="hud-toast"></p>
+    <div class="pad" id="pad">
+      <button class="pad-btn" id="pad-left" aria-label="Chapga"><svg viewBox="0 0 24 24"><path d="M16 4L7 12l9 8z"/></svg></button>
+      <button class="pad-btn" id="pad-right" aria-label="O‘ngga"><svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z"/></svg></button>
+      <div class="dash"><b id="dash-place"></b><strong id="dash-speed">0</strong><small>km/soat</small></div>
+      <button class="nitro" id="pad-nitro" aria-label="Nitro: bosib turing"><span>NITRO</span></button>
+    </div>
+  </div>
+
+  <!-- NATIJA -->
+  <main class="screen" id="screen-result" hidden>
+    <section class="panel">
+      <h2 id="result-title"></h2>
+      <div class="players" id="result-times"></div>
+      <div class="score" id="result-score"><span>Umumiy hisob</span><strong></strong></div>
+      <div class="task" id="result-task"><span></span><p></p></div>
+      <p class="notice" id="result-notice" role="status" hidden></p>
+      <button class="btn green" id="btn-again">Yana bir bor</button>
+      <p class="hint" id="result-hint"></p>
+      <button class="btn plain" data-leave>Chiqish</button>
+    </section>
+  </main>
+
+  <button class="icon mute" id="btn-mute" aria-label="Ovozni o‘chirish"></button>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

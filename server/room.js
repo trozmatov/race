@@ -1,0 +1,203 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { freeColor, MAX_SPEED, TRACK_LENGTH } from '../shared/constants.js';
+import { makeTaskPicker } from './tasks.js';
+
+export const DEFAULT_TIMING = {
+  countdown: 3500, // sanoqgacha qisqa tayyorgarlik bilan
+  raceGrace: 15_000, // poygada uzilgan o'yinchini kutish
+  idleGrace: 5 * 60_000, // xona/natija ekranida: havola yuborish uchun boshqa ilovaga o'tishadi
+  finishWait: 30_000, // birinchi marraga yetgach, ikkinchisini kutish
+  raceLimit: 150_000, // poyganing eng uzun davomiyligi
+};
+
+/**
+ * Bitta xona. Bosqichlar: lobby -> racing (sanoq ham shunda) -> result -> racing ...
+ * Sanoq vaqti, g'olib va hisobni faqat server belgilaydi.
+ */
+export class Room {
+  constructor(code, { timing, onEmpty }) {
+    this.code = code;
+    this.timing = timing;
+    this.onEmpty = onEmpty;
+    this.players = [];
+    this.phase = 'lobby';
+    this.race = null;
+    this.result = null;
+    this.pickTask = makeTaskPicker();
+  }
+
+  // --- O'yinchilar ---
+
+  add(profile, socket) {
+    // Ikki mashina bir xil rangda bo'lmaydi: birinchi kirganniki o'zida qoladi.
+    const color = freeColor(profile.color, this.players[0]?.color);
+    const player = {
+      id: randomUUID().slice(0, 8), token: randomUUID(), ...profile, color, socket,
+      ready: false, score: 0, state: null, finish: null, timer: null,
+    };
+    this.players.push(player);
+    this.broadcastState();
+    return player;
+  }
+
+  peerOf(player) {
+    return this.players.find((p) => p !== player);
+  }
+
+  reconnect(player, socket) {
+    clearTimeout(player.timer);
+    player.timer = null;
+    player.offlineUntil = null;
+    const old = player.socket;
+    player.socket = socket;
+    if (old && old !== socket) old.emit('replaced');
+    this.broadcastState();
+  }
+
+  disconnect(player) {
+    player.socket = null;
+    if (this.phase !== 'racing') player.ready = false;
+    this.#waitFor(player);
+    this.broadcastState();
+  }
+
+  #waitFor(player) {
+    clearTimeout(player.timer);
+    const ms = this.phase === 'racing' ? this.timing.raceGrace : this.timing.idleGrace;
+    player.offlineUntil = Date.now() + ms;
+    player.timer = setTimeout(() => this.remove(player, 'timeout'), ms).unref();
+  }
+
+  /** reason: 'left' (o'zi chiqdi) | 'timeout' (qayta ulanmadi) */
+  remove(player, reason) {
+    clearTimeout(player.timer);
+    if (!this.players.includes(player)) return;
+    const wasRacing = this.phase === 'racing';
+    this.players = this.players.filter((p) => p !== player);
+    this.#stopTimers();
+    this.phase = 'lobby';
+    this.race = this.result = null;
+    if (!this.players.length) return this.onEmpty(this);
+    const [rest] = this.players;
+    rest.ready = false;
+    rest.score = 0; // yangi raqib bilan hisob noldan
+    if (!rest.socket) this.#waitFor(rest);
+    rest.socket?.emit('peer:left', { name: player.name, reason, wasRacing });
+    this.broadcastState();
+  }
+
+  // --- Poyga ---
+
+  setReady(player, ready) {
+    if (this.phase === 'racing') return;
+    player.ready = ready;
+    if (this.players.length === 2 && this.players.every((p) => p.ready && p.socket)) this.#startRace();
+    this.broadcastState();
+  }
+
+  #startRace() {
+    const seed = randomInt(2 ** 31);
+    this.phase = 'racing';
+    this.result = null;
+    this.race = { seed, startAt: Date.now() + this.timing.countdown };
+    for (const p of this.players) {
+      p.ready = false;
+      p.state = p.finish = null;
+    }
+    // Faqat ikkala holat ham tozalangach yuboramiz: aks holda eski masofa ketib qoladi.
+    for (const p of this.players) p.socket.emit('race:start', this.raceInfo(p));
+    this.limitTimer = setTimeout(() => this.#endRace(), this.timing.countdown + this.timing.raceLimit).unref();
+  }
+
+  raceInfo(player) {
+    const peer = this.peerOf(player);
+    return {
+      seed: this.race.seed, startAt: this.race.startAt, serverNow: Date.now(),
+      you: player.state, finished: player.finish, peer: peer?.state ?? null,
+    };
+  }
+
+  get #elapsed() {
+    return (Date.now() - this.race.startAt) / 1000;
+  }
+
+  /** Sekundiga 15 marta keladigan holat: tekshirib, sherigiga uzatamiz. */
+  updateState(player, s) {
+    if (this.phase !== 'racing') return;
+    if (![s?.t, s?.d, s?.l, s?.v, s?.n, s?.f].every(Number.isFinite)) return;
+    if (s.t < 0 || s.t > this.#elapsed + 1.5) return;
+    if (player.state && (s.t <= player.state.t || s.d < player.state.d - 1)) return;
+    if (s.d < 0 || s.d > this.#maxDistance(player, s.t) + 5) return; // imkonsiz tezlik
+    player.state = {
+      t: s.t, d: s.d, l: clamp(s.l, 0, 2), v: clamp(s.v, 0, MAX_SPEED), n: clamp(s.n, 0, 1), f: s.f,
+    };
+    this.peerOf(player)?.socket?.volatile.emit('peer:state', player.state);
+  }
+
+  #maxDistance({ state }, t) {
+    return (state?.d ?? 0) + (t - (state?.t ?? 0)) * MAX_SPEED;
+  }
+
+  finish(player, ms) {
+    if (this.phase !== 'racing' || player.finish !== null || !Number.isFinite(ms)) return;
+    const { d, t } = player.state ?? { d: 0, t: 0 };
+    // Oxirgi ma'lum holatdan eng katta tezlikda ham bundan oldin yetib bo'lmaydi.
+    const earliest = (t + (TRACK_LENGTH - Math.min(d, TRACK_LENGTH)) / MAX_SPEED) * 1000;
+    const now = this.#elapsed * 1000;
+    if (now < earliest - 1500) return;
+    player.finish = Math.round(d < TRACK_LENGTH ? Math.max(ms, earliest) : ms);
+    player.finish = Math.max(Math.min(player.finish, now + 1500), (TRACK_LENGTH / MAX_SPEED) * 1000);
+
+    if (this.players.every((p) => p.finish !== null)) return this.#endRace();
+    this.peerOf(player)?.socket?.emit('peer:finish', { ms: player.finish });
+    this.finishTimer = setTimeout(() => this.#endRace(), this.timing.finishWait).unref();
+  }
+
+  #endRace() {
+    this.#stopTimers();
+    const [a, b] = this.players;
+    const time = (p) => p.finish ?? Infinity;
+    let winner = null;
+    if (time(a) !== time(b)) winner = time(a) < time(b) ? a : b;
+    const loser = winner && this.peerOf(winner);
+    if (winner) winner.score++;
+    this.phase = 'result';
+    this.race = null;
+    this.result = {
+      winnerId: winner?.id ?? null,
+      times: Object.fromEntries(this.players.map((p) => [p.id, p.finish])),
+      task: winner && this.pickTask(loser.name, winner.name),
+    };
+    for (const p of this.players) if (!p.socket) this.#waitFor(p);
+    this.broadcastState();
+    this.emit('race:result', this.result);
+  }
+
+  #stopTimers() {
+    clearTimeout(this.limitTimer);
+    clearTimeout(this.finishTimer);
+  }
+
+  // --- Xabarlar ---
+
+  emit(event, data) {
+    for (const p of this.players) p.socket?.emit(event, data);
+  }
+
+  publicState() {
+    return {
+      code: this.code, phase: this.phase,
+      players: this.players.map((p) => ({
+        id: p.id, name: p.name, gender: p.gender, color: p.color, ready: p.ready, score: p.score,
+        connected: Boolean(p.socket),
+        waitMs: p.socket ? 0 : Math.max(0, (p.offlineUntil ?? 0) - Date.now()),
+      })),
+    };
+  }
+
+  broadcastState() {
+    this.emit('room:state', this.publicState());
+  }
+}
+
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));

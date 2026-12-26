@@ -1,0 +1,114 @@
+# 🏁 Juftlik poygasi
+
+Ikki kishilik real vaqtdagi onlayn poyga. Yutqazgan hazil topshiriq bajaradi.
+
+- **Frontend:** Vite, oddiy JavaScript, HTML5 Canvas (rasm va ovozlar kod bilan yaratiladi)
+- **Backend:** Node.js, Express, Socket.io. Baza yo‘q, xonalar xotirada
+- Bitta servis: server tayyor frontendni ham o‘zi tarqatadi
+
+## Kompyuterda ishga tushirish
+
+Node.js 20.19 yoki yangiroq kerak.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173, kod o‘zgarsa o‘zi yangilanadi
+```
+
+Tayyor versiya (Railway’dagi kabi):
+
+```bash
+npm run build
+npm start        # http://localhost:3000
+npm test         # qoidalar va server testlari
+```
+
+3000-port band bo‘lsa: `PORT=3100 npm run dev`.
+Ikki kishi bo‘lib sinash uchun ikkita alohida oyna oching. Bir Wi-Fi’dagi telefon uchun `npm run dev` ko‘rsatgan **Network** manzilini oching.
+
+## Qoidalar
+
+Yo‘lda to‘siq yo‘q: ikki mashina marraga kim birinchi yetishini hal qiladi.
+
+| | |
+|---|---|
+| Burilish | paneldagi ◀ ▶, yo‘lning chap/o‘ng yarmi yoki ← → |
+| Nitro | NITRO tugmasini bosib turing (↑ yoki probel). To‘la bak 3 soniyaga yetadi |
+| ⚡ | bakning 20 foizini to‘ldiradi |
+| Yashil yo‘lak | burilishning ichki tomoni: 13% tezroq, tashqi tomoni shuncha sekin |
+| Havo oqimi | raqibning orqasidan yursangiz, tezlashasiz va nitro to‘ladi |
+| Zo‘r start | «KETDIK!» chiqqach 0,35 soniya ichida NITRO bosing. Erta bossangiz, imkoniyat ketadi |
+
+**Kompyuter bilan poyga:** raqib yutsangiz kuchayadi, yutqazsangiz yengillashadi.
+
+## Fayllar
+
+```
+shared/            server va brauzer uchun umumiy
+  constants.js     tezlik, masofa, vaqtlar, ranglar (balans shu yerda)
+  track.js         seed bo‘yicha burilishlar va ⚡
+  car.js           mashina fizikasi, nitro, havo oqimi
+  bot.js           kompyuter haydovchi
+server/
+  index.js         ishga tushirish (PORT, 0.0.0.0)
+  app.js           Express va Socket.io hodisalari
+  room.js          xona, sanoq, g‘olib, hisob, qayta ulanish
+  tasks.js         hazil topshiriqlar (yangisini shu yerga qo‘shing)
+client/
+  index.html
+  src/main.js      ekranlar va tarmoqni bog‘laydi
+  src/ui.js        kirish, xona, natija ekranlari
+  src/race.js      bitta poyga
+  src/peer.js      sherik harakatini silliqlash (interpolatsiya)
+  src/render.js    yo‘l va mashinalarni chizish
+  src/draw.js      mashina, avatar, ⚡ rasmlari
+  src/effects.js   uchqun, konfetti
+  src/hud.js, audio.js, input.js, net.js, style.css
+test/              avtomatik testlar
+```
+
+## Qanday sinxronlanadi
+
+- Server `seed` va boshlanish vaqtini yuboradi. Brauzerlar soatini server bilan moslaydi, shuning uchun sanoq ikkalasida birga tugaydi.
+- Har o‘yinchi holatini sekundiga 15 marta yuboradi. Server uni tekshirib (imkonsiz tezlik rad etiladi) sherigiga uzatadi.
+- G‘olib xabar kelish tartibi bilan emas, marra vaqti bilan aniqlanadi. Birinchi yetib kelgandan keyin ikkinchisi 30 soniya kutiladi.
+- **Poyga paytida** uzilgan o‘yinchi 15 soniya kutiladi. **Xona va natija ekranida** 5 daqiqa: telefonda havola yoki selfi yuborish uchun boshqa ilovaga o‘tganda xona yopilib qolmasin.
+- Vaqtlar `server/room.js` dagi `DEFAULT_TIMING` da.
+
+## Railway’ga joylash
+
+### 1. GitHub
+
+Kod [github.com/trozmatov/race](https://github.com/trozmatov/race) da. O‘zgartirishdan keyin yuklash:
+
+```bash
+git add .
+git commit -m "Nima o‘zgargani"
+git push
+```
+
+### 2. Railway’da servis ochish
+
+1. [railway.com/new](https://railway.com/new) ga kiring.
+2. **Deploy from GitHub repo** ni bosing. Birinchi marta bo‘lsa, GitHub’ni ulang va shu repoga ruxsat bering.
+3. `race` reposini tanlang va **Deploy** ni bosing.
+4. Buyruqlar `railway.json` da tayyor, hech narsa sozlash shart emas. `PORT` ni ham qo‘shmang, uni Railway beradi.
+5. **View logs** da `Juftlik poygasi: http://localhost:...` chiqsa, server ishlayapti.
+
+### 3. Public domen olish
+
+1. Servisni bosing → **Settings** → **Networking** → **Public Networking**.
+2. **Generate Domain** ni bosing. Portni Railway o‘zi topadi; so‘rasa, logdagi portni tanlang.
+3. `https://….up.railway.app` manzilini telefonda oching, xona yarating va havolani sherigingizga yuboring.
+
+### Muhim
+
+- **Replicas 1 ta bo‘lsin.** Xonalar bitta server xotirasida: ikki nusxada o‘yinchilar bir-birini topa olmaydi.
+- Yangi versiya joylanganda yoki server qayta ishga tushganda ochiq xonalar yo‘qoladi.
+- Keyin `git push` qilsangiz, Railway yangi versiyani o‘zi joylaydi.
+
+| Muammo | Yechim |
+|---|---|
+| “Application failed to respond” | **Networking** dagi port logdagi portga tengmi, tekshiring |
+| “Frontend yig‘ilmagan” | build logini oching: `npm run build` xato bergan |
+| Havola ochiladi, xona topilmaydi | server yangilangan: yangi xona oching |
