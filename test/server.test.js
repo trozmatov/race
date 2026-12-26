@@ -7,8 +7,8 @@ import { createApp } from '../server/app.js';
 import { TASKS, makeTaskPicker } from '../server/tasks.js';
 import { CAR_COLORS, TRACK_LENGTH } from '../shared/constants.js';
 
-const ALI = { name: 'Ali', gender: 'yigit', color: 'kok' };
-const LOLA = { name: 'Lola', gender: 'qiz', color: 'yashil' };
+const ALI = { name: 'Ali', color: 'kok' };
+const LOLA = { name: 'Lola', color: 'yashil' };
 
 async function setup(t, timing) {
   const srv = createApp({ timing });
@@ -56,7 +56,7 @@ test('kirish: majburiy maydonlar, topilmagan va to‘la xona', async (t) => {
   assert.match((await c.ask('room:join', { ...ALI, code })).error, /to‘la/);
   assert.match((await c.ask('room:join', { ...ALI, code: '0000' })).error, /topilmadi/);
   assert.ok((await c.ask('room:create', { ...ALI, name: '  ' })).error);
-  assert.ok((await c.ask('room:create', { ...ALI, gender: '' })).error);
+  assert.ok((await c.ask('room:create', { ...ALI, color: '' })).error);
   assert.ok((await c.ask('room:create', null)).error);
 });
 

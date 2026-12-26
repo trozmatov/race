@@ -188,7 +188,7 @@ export class Room {
     return {
       code: this.code, phase: this.phase,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, gender: p.gender, color: p.color, ready: p.ready, score: p.score,
+        id: p.id, name: p.name, color: p.color, ready: p.ready, score: p.score,
         connected: Boolean(p.socket),
         waitMs: p.socket ? 0 : Math.max(0, (p.offlineUntil ?? 0) - Date.now()),
       })),

@@ -62,15 +62,6 @@ input:focus { border-color: var(--blue); }
 input::placeholder { color: #7485a8; font-weight: 500; }
 .bad { border-color: #ff6b74 !important; }
 
-.genders { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.gender {
-  display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 8px 12px;
-  font-weight: 700; font-size: 18px; background: var(--bg);
-  border: 2px solid var(--line); border-radius: 14px;
-}
-.gender canvas { width: 54px; height: 54px; }
-.gender[aria-pressed="true"] { border-color: var(--yellow); background: #242616; }
-
 .garage { display: flex; align-items: center; gap: 12px; }
 #car-preview { width: 63px; height: 90px; flex: none; }
 .colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; }

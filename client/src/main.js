@@ -37,7 +37,7 @@ function loop(now) {
 // --- Poyga ---
 
 function toRacer(p) {
-  return { name: p.name, gender: p.gender, color: hexOf(p.color) };
+  return { name: p.name, color: hexOf(p.color) };
 }
 
 function endRace() {
@@ -52,8 +52,7 @@ function startSolo() {
   endRace();
   show('race');
   const rival = {
-    id: 'bot', name: 'Robot', gender: profile.gender === 'yigit' ? 'qiz' : 'yigit',
-    color: profile.color === 'yashil' ? 'olov' : 'yashil',
+    id: 'bot', name: 'Robot', color: profile.color === 'yashil' ? 'olov' : 'yashil',
   };
   race = new Race({
     renderer, hud, seed: Math.floor(Math.random() * 2 ** 31), startAt: Date.now() + COUNTDOWN_MS,
@@ -327,7 +326,7 @@ async function copyInvite() {
 
 $('btn-mute').onclick = () => paintMute(toggleMute());
 for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, unlockAudio);
-document.addEventListener('click', (e) => { if (e.target.closest('.btn, .gender, .swatch')) sound.click(); });
+document.addEventListener('click', (e) => { if (e.target.closest('.btn, .swatch')) sound.click(); });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && socket.connected) syncClock(3);
 });

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
-import { CAR_COLORS, GENDERS, NAME_MAX } from '../shared/constants.js';
+import { CAR_COLORS, NAME_MAX } from '../shared/constants.js';
 import { DEFAULT_TIMING, Room } from './room.js';
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
@@ -14,7 +14,6 @@ export const ERRORS = {
   notFound: 'Bunday xona topilmadi. Kodni tekshiring yoki yangi xona yarating.',
   full: 'Bu xona to‘la: ikki o‘yinchi allaqachon ichkarida.',
   name: 'Ismingizni yozing.',
-  gender: '«Yigit» yoki «Qiz» tugmasini tanlang.',
   color: 'Mashina rangini tanlang.',
   busy: 'Hozir xonalar juda ko‘p. Birozdan keyin urinib ko‘ring.',
   expired: 'Qayta ulanish vaqti tugadi yoki xona yopilgan.',
@@ -24,9 +23,8 @@ function readProfile(data) {
   const name = String(data?.name ?? '').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim();
   const short = [...name].slice(0, NAME_MAX).join('');
   if (!short) return { error: ERRORS.name };
-  if (!GENDERS.includes(data.gender)) return { error: ERRORS.gender };
   if (!CAR_COLORS.some((c) => c.id === data.color)) return { error: ERRORS.color };
-  return { profile: { name: short, gender: data.gender, color: data.color } };
+  return { profile: { name: short, color: data.color } };
 }
 
 /** Server ilovasi. Sinovlarda vaqtlarni qisqartirish uchun timing beriladi. */

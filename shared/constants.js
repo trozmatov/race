@@ -38,5 +38,4 @@ const CONTRAST = {
 };
 export const freeColor = (wanted, taken) => (wanted === taken ? CONTRAST[wanted] : wanted);
 
-export const GENDERS = ['yigit', 'qiz'];
 export const NAME_MAX = 14;

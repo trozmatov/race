@@ -6,7 +6,7 @@ export const hexOf = (id) => CAR_COLORS.find((c) => c.id === id)?.hex ?? CAR_COL
 export const colorName = (id) => CAR_COLORS.find((c) => c.id === id).name;
 const PROFILE = 'poyga.haydovchi';
 
-export const profile = { name: '', gender: '', color: CAR_COLORS[0].id };
+export const profile = { name: '', color: CAR_COLORS[0].id };
 
 export function show(name) {
   document.body.dataset.screen = name;
@@ -26,7 +26,6 @@ export function initHome() {
   try {
     const saved = JSON.parse(localStorage.getItem(PROFILE)) ?? {};
     profile.name = String(saved.name ?? '');
-    if (['yigit', 'qiz'].includes(saved.gender)) profile.gender = saved.gender;
     if (CAR_COLORS.some((c) => c.id === saved.color)) profile.color = saved.color;
   } catch { /* birinchi kirish */ }
 
@@ -39,12 +38,6 @@ export function initHome() {
     e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
     e.target.classList.remove('bad');
   });
-  for (const b of document.querySelectorAll('.gender')) {
-    b.onclick = () => {
-      profile.gender = b.dataset.gender;
-      paintHome();
-    };
-  }
   $('colors').setAttribute('role', 'radiogroup');
   for (const c of CAR_COLORS) {
     const b = document.createElement('button');
@@ -65,11 +58,6 @@ export function initHome() {
 
 function paintHome() {
   const hex = hexOf(profile.color);
-  for (const b of document.querySelectorAll('.gender')) {
-    b.setAttribute('aria-pressed', b.dataset.gender === profile.gender);
-    b.classList.remove('bad');
-    drawAvatar(b.querySelector('canvas'), b.dataset.gender, hex);
-  }
   for (const b of document.querySelectorAll('.swatch')) b.setAttribute('aria-checked', b.dataset.color === profile.color);
   $('color-name').textContent = colorName(profile.color);
   const g = $('car-preview').getContext('2d');
@@ -77,16 +65,12 @@ function paintHome() {
   g.drawImage(carSprite(hex, 170), 70 - 119, 100 - 119);
 }
 
-/** Ism va jins majburiy. Xato bo'lsa matnini qaytaradi. */
+/** Ism majburiy. Xato bo'lsa matnini qaytaradi. */
 export function checkProfile() {
   if (!profile.name) {
     $('name').classList.add('bad');
     $('name').focus();
     return 'Avval ismingizni yozing.';
-  }
-  if (!profile.gender) {
-    document.querySelectorAll('.gender').forEach((b) => b.classList.add('bad'));
-    return 'Kim haydashini tanlang: «Yigit» yoki «Qiz».';
   }
   try { localStorage.setItem(PROFILE, JSON.stringify(profile)); } catch { /* e'tiborsiz */ }
   return null;
@@ -108,7 +92,7 @@ function playerCard(p, status, right = '', on = false) {
   el.querySelector('b').textContent = p.name;
   el.querySelector('small').textContent = status;
   el.querySelector('strong').textContent = right;
-  requestAnimationFrame(() => drawAvatar(el.querySelector('canvas'), p.gender, hexOf(p.color)));
+  requestAnimationFrame(() => drawAvatar(el.querySelector('canvas'), hexOf(p.color)));
   return el;
 }
 

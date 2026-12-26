@@ -13,7 +13,7 @@ export const hud = {
       if (!p) continue;
       row.style.setProperty('--c', p.color);
       row.querySelector('.hud-name').textContent = side === 'me' ? 'Siz' : p.name;
-      drawAvatar(row.querySelector('canvas'), p.gender, p.color);
+      drawAvatar(row.querySelector('canvas'), p.color);
     }
     this.big('');
     this.banner('');

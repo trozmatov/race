@@ -1,5 +1,4 @@
 // {y} = yutqazgan ismi, {g} = g'olib ismi.
-// Topshiriqlar hammaga bir xil: jinsga qarab tanlanmaydi.
 // Ismga faqat o'zgarmas qo'shimchalar (-ning, -ni) yoki ko'makchilar (uchun, bilan) qo'shing:
 // "-ga" qo'shimchasi ismga qarab -ka/-qa bo'lib ketadi.
 export const TASKS = [

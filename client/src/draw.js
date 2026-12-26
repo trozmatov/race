@@ -134,8 +134,8 @@ export function puffSprite(size, rgb = '176,190,214') {
   });
 }
 
-/** Haydovchi avatari. canvas'ning o'z o'lchamiga moslashadi. */
-export function drawAvatar(canvas, gender, color = '#22b8ff') {
+/** Haydovchi avatari: mashina rangidagi dubulg'a. canvas'ning o'z o'lchamiga moslashadi. */
+export function drawAvatar(canvas, color = '#22b8ff') {
   const css = canvas.clientWidth || Number(canvas.dataset.size) || 64;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = canvas.height = Math.round(css * dpr);
@@ -150,97 +150,38 @@ export function drawAvatar(canvas, gender, color = '#22b8ff') {
   g.fillStyle = 'rgba(255,255,255,.05)';
   for (let y = 0; y < 5; y++) for (let x = y % 2; x < 5; x += 2) g.fillRect(x * 20, y * 20, 20, 20);
 
-  const hair = gender === 'qiz' ? '#5a2d16' : '#24180f';
-  const skin = '#eab88d';
-  if (gender === 'qiz') {
-    // uzun soch va yon dum
-    g.fillStyle = hair;
-    g.beginPath();
-    g.roundRect(23, 26, 54, 58, 24);
-    g.fill();
-    g.beginPath();
-    g.ellipse(82, 58, 8, 22, -0.3, 0, 7);
-    g.fill();
-  }
   // kombinezon
-  g.fillStyle = color;
+  box(g, 15, 80, 70, 40, 18, color);
+  g.fillStyle = 'rgba(7,11,22,.7)';
+  g.fillRect(45, 80, 10, 30);
+  // dubulg'a
   g.beginPath();
-  g.roundRect(17, 79, 66, 40, 18);
+  g.moveTo(21, 52);
+  g.bezierCurveTo(19, 4, 81, 4, 79, 52);
+  g.lineTo(76, 74);
+  g.quadraticCurveTo(74, 84, 62, 84);
+  g.lineTo(38, 84);
+  g.quadraticCurveTo(26, 84, 24, 74);
+  g.closePath();
+  g.fillStyle = color;
   g.fill();
+  g.save();
+  g.clip();
   g.fillStyle = 'rgba(7,11,22,.75)';
-  g.fillRect(46, 79, 8, 30);
-  // bo'yin, quloq, yuz
-  g.fillStyle = '#d49d70';
-  g.fillRect(42, 68, 16, 14);
-  g.fillStyle = skin;
+  g.fillRect(41, 10, 6, 28);
+  g.fillRect(53, 10, 6, 28);
+  g.fillStyle = 'rgba(0,0,0,.2)';
+  g.fillRect(20, 70, 60, 16);
+  g.restore();
+  // oyna va yaltirash
+  box(g, 23, 38, 54, 25, 11, '#0a1020');
+  g.fillStyle = 'rgba(140,205,255,.6)';
   g.beginPath();
-  g.arc(28, 53, 5, 0, 7);
-  g.arc(72, 53, 5, 0, 7);
+  g.moveTo(32, 42);
+  g.lineTo(47, 42);
+  g.lineTo(39, 59);
+  g.lineTo(30, 56);
   g.fill();
-  g.beginPath();
-  g.roundRect(29, 28, 42, 46, 20);
-  g.fill();
-  // soch
-  g.fillStyle = hair;
-  g.beginPath();
-  if (gender === 'qiz') {
-    g.moveTo(26, 52);
-    g.quadraticCurveTo(24, 18, 50, 19);
-    g.quadraticCurveTo(76, 18, 74, 52);
-    g.quadraticCurveTo(68, 40, 58, 34);
-    g.quadraticCurveTo(40, 44, 26, 52);
-  } else {
-    g.moveTo(27, 46);
-    g.lineTo(25, 28);
-    g.lineTo(35, 20);
-    g.lineTo(42, 14);
-    g.lineTo(50, 18);
-    g.lineTo(61, 13);
-    g.lineTo(66, 20);
-    g.lineTo(75, 28);
-    g.lineTo(73, 46);
-    g.quadraticCurveTo(68, 35, 50, 35);
-    g.quadraticCurveTo(32, 35, 27, 46);
-  }
-  g.fill();
-  // poyga ko'zoynagi peshonada
-  g.fillStyle = '#0a1020';
-  g.fillRect(25, 29, 50, 6);
-  g.fillStyle = color;
-  g.beginPath();
-  g.roundRect(31, 24, 38, 15, 7);
-  g.fill();
-  g.fillStyle = 'rgba(255,255,255,.55)';
-  g.beginPath();
-  g.roundRect(35, 27, 13, 4, 2);
-  g.fill();
-  // qosh, ko'z, kulgi
-  g.strokeStyle = hair;
-  g.lineCap = 'round';
-  g.lineWidth = gender === 'qiz' ? 1.8 : 3;
-  g.beginPath();
-  g.moveTo(36, 46); g.lineTo(44, 45);
-  g.moveTo(56, 45); g.lineTo(64, 46);
-  g.stroke();
-  g.fillStyle = '#141a2b';
-  g.beginPath();
-  g.arc(40.5, 52, 2.9, 0, 7);
-  g.arc(59.5, 52, 2.9, 0, 7);
-  g.fill();
-  g.lineWidth = 1.6;
-  if (gender === 'qiz') {
-    g.strokeStyle = '#141a2b';
-    g.beginPath();
-    g.moveTo(37.5, 51); g.lineTo(35, 48.8);
-    g.moveTo(62.5, 51); g.lineTo(65, 48.8);
-    g.stroke();
-  }
-  g.fillStyle = '#fff';
-  g.strokeStyle = '#8c4a34';
-  g.beginPath();
-  g.moveTo(42, 61);
-  g.quadraticCurveTo(50, 63, 59, 60);
-  g.quadraticCurveTo(52, 71, 42, 61);
-  g.fill();
-  g.stroke();
+  // nafas teshiklari
+  for (const x of [41, 47.5, 54]) box(g, x, 72, 4, 7, 2, '#0a1020');
 }

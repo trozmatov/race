@@ -14,7 +14,7 @@ import { CAR_Y } from './render.js';
 export class Race {
   /**
    * o: { renderer, hud, seed, startAt, clock, me, peer, bot, resume, onState, onFinish }
-   * me/peer: { name, color(hex), gender }; bot: kompyuter raqib mahorati (0..1) yoki undefined
+   * me/peer: { name, color(hex) }; bot: kompyuter raqib mahorati (0..1) yoki undefined
    */
   constructor(o) {
     Object.assign(this, o);
