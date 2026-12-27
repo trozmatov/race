@@ -33,15 +33,15 @@ Yo‘lda to‘siq yo‘q: ikki mashina marraga kim birinchi yetishini hal qiladi
 | | |
 |---|---|
 | Yo‘lak | ◀ ▶, yo‘lning chap/o‘ng yarmi yoki ← → |
-| GAZ | bosib turing (↑). Ko‘rsatkich **yashil**ga yetganda qo‘yib, yana bosing: uzatma toza almashadi, tezlik va nitro qo‘shiladi. Kechiksangiz, motor bo‘g‘iladi |
-| Drift | burilishda ◀ yoki ▶ ni burilish tomonga bosib turing, **yashil**da qo‘ying. Ortiqcha ushlansa, mashina sirpanib chiqadi |
+| GAZ | mashina o‘zi yuradi. Ko‘rsatkich **yashil**ga yetganda bir marta bosing (↑): uzatma toza almashadi, tezlik va nitro qo‘shiladi. Bosmasangiz, uzatma mukofotsiz almashadi |
+| Drift | burilishda ◀ yoki ▶ ni burilish tomonga ushlab turing. Qancha uzoq ushlansa, chiqishdagi turtki shuncha kuchli |
 | Nitro | toza uzatma va driftdan yig‘iladi. Har bosish (probel) bitta zarba, bakka 3 ta sig‘adi |
 | ⚡ | zarbaning uchdan birini beradi |
 | Yashil yo‘lak | burilishning ichki tomoni: 8% tezroq, tashqi tomoni shuncha sekin |
 | Havo oqimi | raqibning orqasidan yursangiz, tezlashasiz va nitro to‘ladi |
 | Zo‘r start | «KETDIK!» chiqqach 0,35 soniya ichida GAZ bosing. Erta bossangiz, imkoniyat ketadi |
 
-GAZni faqat bosib tursangiz ham marraga yetasiz, lekin 15 soniyacha kechroq.
+Xato uchun jazo yo‘q: hech narsa bosmasangiz ham marraga yetasiz, faqat kechroq.
 
 **Kompyuter bilan poyga:** raqib yutsangiz kuchayadi, yutqazsangiz yengillashadi.
 

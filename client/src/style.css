@@ -189,12 +189,11 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 .gauge small { display: block; font: 500 11px/1.2 system-ui, sans-serif; color: var(--muted); }
 /* Aylanish / drift: yashil zona GREEN (shared/constants.js) bilan bir xil */
 .meter {
-  --a: 66%; --b: 88%;
+  --a: 60%; --b: 90%;
   position: relative; height: 30px; border-radius: 9px; overflow: hidden; border: 2px solid var(--line);
   background: linear-gradient(90deg, #0a1122 var(--a), #1c7a4a 0 var(--b), #7a2530 0);
 }
-.meter[data-mode="drift"] { --b: 100%; }
-.meter[data-mode="top"], .meter[data-mode="off"] { background: #0a1122; }
+.meter[data-mode="drift"], .meter[data-mode="top"], .meter[data-mode="off"] { background: #0a1122; }
 .meter i {
   position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--v, 0));
   background: var(--blue); opacity: .85;

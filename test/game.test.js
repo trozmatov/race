@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTrack, makeRandom, turnAt } from '../shared/track.js';
+import { buildTrack, makeRandom } from '../shared/track.js';
 import { Car } from '../shared/car.js';
 import { driveBot } from '../shared/bot.js';
 import { GEARS, GREEN, NITRO_START, TRACK_LENGTH } from '../shared/constants.js';
@@ -8,7 +8,6 @@ import { GEARS, GREEN, NITRO_START, TRACK_LENGTH } from '../shared/constants.js'
 function drive(seed, skill) {
   const car = new Car(buildTrack(seed));
   const rnd = makeRandom(seed + 1);
-  car.gas = true;
   let pickups = 0;
   while (car.finishTime === null) {
     if (skill !== null) driveBot(car, skill, rnd);
@@ -49,73 +48,70 @@ function events(car, s) {
   for (let i = 0; i < Math.round(s * 120); i++) car.step((e) => list.push(e));
   return list;
 }
-const withGas = (track = EMPTY) => Object.assign(new Car(track), { gas: true });
 
-test('uzatma: yashilda toza, erta qo‘yilsa almashmaydi, qizilda kechikadi', () => {
-  const [, full] = GEARS[0];
-  const release = (rpm) => {
-    const car = withGas();
-    events(car, full * rpm);
-    car.gas = false;
-    return { car, list: events(car, 0.05) };
+test('GAZ: yashilda toza, erta bosilsa imkoniyat ketadi, bosilmasa o‘zi almashadi', () => {
+  const at = (rpm) => {
+    const car = new Car(EMPTY);
+    events(car, GEARS[0][1] * rpm);
+    return car;
   };
-  const clean = release((GREEN[0] + GREEN[1]) / 2);
-  assert.deepEqual(clean.list, ['shift']);
-  assert.ok(clean.car.gear === 1 && clean.car.tank > NITRO_START);
-  assert.deepEqual(release(0.4).list, []);
-  const late = release(0.95);
-  assert.deepEqual(late.list, ['late']);
-  assert.equal(late.car.tank, NITRO_START);
-  assert.ok(late.car.v < clean.car.v);
-  // umuman qo'yib yuborilmasa ham o'zi almashadi va mashina oxirgi uzatmagacha boradi
-  const held = withGas();
-  assert.deepEqual(events(held, 15), ['late', 'late', 'late', 'late']);
-  assert.equal(held.gear, GEARS.length - 1);
-  assert.ok(run(new Car(EMPTY), 5).d < run(withGas(), 5).d);
+  const clean = at((GREEN[0] + GREEN[1]) / 2);
+  const { v } = clean;
+  assert.equal(clean.press(), 'shift');
+  assert.ok(clean.gear === 1 && clean.v > v && clean.tank > NITRO_START);
+  const early = at(0.3);
+  assert.equal(early.press(), 'early');
+  events(early, GEARS[0][1] * 0.45);
+  assert.equal(early.press(), null); // ketma-ket bosib yashilni ovlab bo'lmaydi
+  const late = at(0.95);
+  assert.equal(late.press(), 'late');
+  assert.equal(late.tank, NITRO_START);
+  const idle = new Car(EMPTY);
+  assert.deepEqual(events(idle, 15), ['late', 'late', 'late']);
+  assert.equal(idle.gear, GEARS.length - 1);
+  assert.equal(idle.press(), null);
 });
 
-test('drift: yashilda mukofot, qisqasi befoyda, ortiqchasi sirpantiradi', () => {
-  const track = { turns: [{ from: 0, to: 9999, side: 1 }], items: [] };
-  assert.ok(turnAt(track, 5));
+test('drift: burilish oxirida ushlangan vaqtga qarab mukofot, jazo yo‘q', () => {
+  const track = { turns: [{ from: 0, to: 100, side: 1 }], items: [] };
   const drift = (s, side = 1) => {
-    const car = withGas(track);
-    events(car, 2);
-    car.hold = side;
-    const list = events(car, s);
-    car.hold = 0;
-    return { car, list: list.concat(events(car, 0.02)) };
+    const car = new Car(track);
+    const list = [];
+    for (let i = 0; car.d < 101; i++) {
+      car.hold = i < s * 120 ? side : 0;
+      car.step((e) => list.push(e));
+    }
+    return { car, list };
   };
-  const good = drift(1.2);
-  assert.deepEqual(good.list, ['drift']);
-  assert.ok(good.car.tank > NITRO_START);
-  assert.deepEqual(drift(0.2).list, []);
-  assert.deepEqual(drift(0.8).list, ['weak']);
-  assert.deepEqual(drift(1.2, -1).list, []); // teskari tomonga drift bo'lmaydi
-  const spun = drift(4);
-  assert.deepEqual(spun.list, ['spin']); // ushlab turish takroriy drift bermaydi
-  assert.equal(spun.car.lane, 0);
+  const none = drift(0);
+  const half = drift(0.9);
+  const full = drift(99);
+  assert.deepEqual([none.list, half.list, full.list], [[], ['weak'], ['drift']]);
+  assert.ok(full.car.v > half.car.v && half.car.v > none.car.v);
+  assert.ok(full.car.tank > half.car.tank && half.car.tank > NITRO_START);
+  assert.deepEqual(drift(99, -1).list, []); // teskari tomonga drift bo'lmaydi
 });
 
 test('nitro: har bosish bitta zarba, bo‘sh bakda ishlamaydi', () => {
-  const car = withGas();
+  const car = new Car(EMPTY);
   assert.ok(car.shoot());
   assert.equal(car.shoot(), false);
   run(car, 2);
   assert.ok(!car.burning && car.tank < 0.01);
-  assert.ok(car.d > run(withGas(), 2).d + 15);
+  assert.ok(car.d > run(new Car(EMPTY), 2).d + 15);
 });
 
 test('burilishda ichki yo‘lak tez, sherik orqasida tezlashadi', () => {
   const track = { turns: [{ from: 0, to: 9999, side: 1 }], items: [] };
-  const lane = (dir) => { const c = withGas(track); c.steer(dir); return run(c, 6).d; };
+  const lane = (dir) => { const c = new Car(track); c.steer(dir); return run(c, 6).d; };
   assert.ok(lane(1) > lane(-1) + 15);
-  const c = withGas();
+  const c = new Car(EMPTY);
   run(c, 5, () => ({ d: c.d + 20, lanePos: 1 }));
-  assert.ok(c.drafting && c.tank > NITRO_START && c.d > run(withGas(), 5).d + 10);
+  assert.ok(c.drafting && c.tank > NITRO_START && c.d > run(new Car(EMPTY), 5).d + 10);
 });
 
 test('sahifa yangilansa, tezlikka mos uzatmadan davom etadi', () => {
   const car = new Car(EMPTY);
   car.restore({ t: 20, d: 800, l: 2, v: 45, n: 0.5 });
-  assert.deepEqual([car.gear, car.lane, Math.round(car.t)], [3, 2, 20]);
+  assert.deepEqual([car.gear, car.lane, Math.round(car.t)], [2, 2, 20]);
 });

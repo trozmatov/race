@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 
 /**
  * Boshqaruv: pastki paneldagi tugmalar, yo'lning chap/o'ng yarmi yoki klaviatura
- * (← → burilish va drift, ↑ gaz: bosib turiladi; probel: nitro). Tozalash funksiyasini qaytaradi.
+ * (← → burilish, ushlab turilsa drift; ↑ gaz; probel: nitro). Tozalash funksiyasini qaytaradi.
  * onSteer(-1 | 1) bosilganda, onSteer(0) qo'yib yuborilganda chaqiriladi.
  */
 export function listenControls(surface, { onSteer, onGas, onNitro }) {
@@ -32,7 +32,7 @@ export function listenControls(surface, { onSteer, onGas, onNitro }) {
   };
   hold($('pad-left'), () => onSteer(-1), () => onSteer(0));
   hold($('pad-right'), () => onSteer(1), () => onSteer(0));
-  hold($('pad-gas'), () => onGas(true), () => onGas(false));
+  hold($('pad-gas'), onGas);
   hold($('pad-nitro'), onNitro);
 
   const STEER = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
@@ -45,17 +45,13 @@ export function listenControls(surface, { onSteer, onGas, onNitro }) {
     if (STEER[e.code]) {
       steerKey = e.code;
       onSteer(STEER[e.code]);
-    } else if (GAS.has(e.code)) onGas(true);
+    } else if (GAS.has(e.code)) onGas();
     else onNitro();
   });
   listen(window, 'keyup', (e) => {
-    if (GAS.has(e.code)) onGas(false);
     if (e.code === steerKey) onSteer(0);
   });
-  listen(window, 'blur', () => {
-    onGas(false);
-    onSteer(0);
-  });
+  listen(window, 'blur', () => onSteer(0));
   return () => abort.abort();
 }
 

@@ -4,20 +4,19 @@ export const LANES = 3;
 export const TRACK_LENGTH = 3150; // metr (taxminan 60 soniya)
 
 // Uzatmalar: [eng katta tezlik m/s, motor aylanishi to'lguncha soniya]
-export const GEARS = [[24, 0.9], [33, 1.05], [40, 1.25], [47, 1.5], [53, 1]];
+export const GEARS = [[26, 1.3], [36, 1.6], [45, 2], [54, 1]];
 export const TURN_GEAR = 2; // burilishda shu uzatmagacha tushadi (0 dan sanaladi: 3-uzatma)
-export const ROLL_SPEED = 21; // gaz bosilmasa ham mashina shuncha tezlikda dumalaydi
-export const GREEN = [0.66, 0.88]; // aylanishning yashil zonasi: shu yerda gaz qo'yib yuborilsa, toza almashadi
-export const REDLINE_WAIT = 0.7; // qizilda shuncha soniya ushlansa, uzatma o'zi (sekinlashib) almashadi
-export const SHIFT_KICK = 7; // toza almashtirish qo'shadigan tezlik
-export const SHIFT_NITRO = 0.07;
+export const GREEN = [0.6, 0.9]; // aylanishning yashil zonasi: shu yerda GAZ bosilsa, toza almashadi
+export const REDLINE_WAIT = 0.4; // qizilda shuncha soniya turgach, uzatma o'zi (mukofotsiz) almashadi
+export const SHIFT_KICK = 10; // toza almashtirish qo'shadigan tezlik
+export const SHIFT_NITRO = 0.12;
 
 export const TURN_SPEED = 42;
 export const TURN_BONUS = 0.08; // burilishda ichki yo'lak shuncha tez, tashqisi shuncha sekin
-export const DRIFT_TIME = 1.5; // shundan uzoq ushlansa, mashina sirpanib chiqadi
-export const DRIFT_MIN = 0.35; // DRIFT_TIME ulushi: bundan qisqasi hisobga olinmaydi
-export const DRIFT_KICK = 9;
-export const DRIFT_NITRO = 0.09;
+export const DRIFT_TIME = 1.7; // burilishda jami shuncha soniya ushlansa, drift to'la
+export const DRIFT_MIN = 0.25; // bundan kam ulushi hisobga olinmaydi
+export const DRIFT_KICK = 14; // burilishdan chiqishdagi turtki
+export const DRIFT_NITRO = 0.18;
 
 export const DRAFT_SPEED = 5; // sherik orqasida (havo oqimida) qo'shimcha tezlik
 export const DRAFT_RANGE = [5, 42]; // metr

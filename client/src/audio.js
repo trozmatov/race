@@ -82,7 +82,7 @@ export const sound = {
     noise(0.25, { freq: 2600, to: 900, vol: 0.12, type: 'bandpass' });
   },
   weak: () => tone(330, 0.1, { type: 'triangle', to: 260, vol: 0.14 }),
-  spin: () => noise(0.5, { freq: 3000, to: 700, vol: 0.22, type: 'bandpass' }),
+  early: () => tone(220, 0.09, { type: 'triangle', to: 170, vol: 0.16 }),
   finish: () => [660, 880].forEach((f, i) => tone(f, 0.18, { at: i * 0.12 })),
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.6 : 0.16, { at: i * 0.13, vol: 0.18 })),
   lose: () => [392, 370, 349, 294].forEach((f, i) => tone(f, i === 3 ? 0.6 : 0.2, { type: 'triangle', at: i * 0.2, vol: 0.26 })),

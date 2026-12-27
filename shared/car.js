@@ -1,7 +1,7 @@
 import {
   DRAFT_RANGE, DRAFT_SPEED, DRIFT_KICK, DRIFT_MIN, DRIFT_NITRO, DRIFT_TIME, GEARS, GREEN, LANE_CHANGE_TIME, LANES,
   MAX_SPEED, NITRO_DRAFT_FILL, NITRO_PICKUP, NITRO_SHOTS, NITRO_SHOT_TIME, NITRO_SPEED, NITRO_START, REDLINE_WAIT,
-  ROLL_SPEED, SHIFT_KICK, SHIFT_NITRO, TRACK_LENGTH, TURN_BONUS, TURN_GEAR, TURN_SPEED,
+  SHIFT_KICK, SHIFT_NITRO, TRACK_LENGTH, TURN_BONUS, TURN_GEAR, TURN_SPEED,
 } from './constants.js';
 import { turnAt } from './track.js';
 
@@ -11,8 +11,8 @@ const PICK = { d: 6, lane: 0.6 };
 const TOP = GEARS.length - 1;
 
 /**
- * Haydash ritmi: to'g'ri yo'lda GAZ bosib turiladi va yashil zonada qo'yib yuboriladi (uzatma almashadi),
- * burilishda esa burilish tomonidagi tugma bosib turiladi va yashilda qo'yib yuboriladi (drift).
+ * Mashina o'zi yuradi. To'g'ri yo'lda yashil zonada GAZ bir marta bosiladi (uzatma toza almashadi),
+ * burilishda esa burilish tomonidagi tugma ushlab turiladi (drift). Xatoga jazo yo'q, faqat mukofot kamayadi.
  */
 export class Car {
   constructor(track) {
@@ -22,18 +22,15 @@ export class Car {
     this.v = 0;
     this.lane = 1; // borayotgan yo'lak
     this.lanePos = 1; // hozirgi (kasrli) joylashuv
-    // Boshqaruv: tugmalar holati
-    this.gas = false;
     this.hold = 0; // bosib turilgan yo'nalish: -1, 0, 1
     // Motor
     this.gear = 0;
     this.rpm = 0; // 0..1
     this.redFor = 0; // qizilda necha soniya
-    this.hadGas = false;
+    this.missed = false; // bu uzatmada GAZ erta bosilgan
     // Drift
     this.turn = null; // hozirgi burilish
-    this.drift = 0; // necha soniyadan beri sirpanyapti
-    this.driftUsed = false; // tugma qo'yib yuborilmaguncha yangi drift boshlanmaydi
+    this.drift = 0; // shu burilishda jami necha soniya ushlandi
     // Nitro
     this.tank = NITRO_START; // 0..1
     this.shot = 0; // yonib turgan zarbaning qolgan vaqti
@@ -53,6 +50,27 @@ export class Car {
 
   get canShoot() {
     return this.tank >= 1 / NITRO_SHOTS - 1e-6;
+  }
+
+  /** Hozir sirpanyaptimi. */
+  get sliding() {
+    return this.turn !== null && this.hold === this.turn.side;
+  }
+
+  /** GAZ bosildi. Qaytadi: 'shift' (toza) | 'early' | null (hozir uzatma almashmaydi) */
+  press() {
+    if (this.finishTime !== null || this.turn || this.gear === TOP || this.missed) return null;
+    if (this.rpm > GREEN[1]) {
+      this.#shift();
+      return 'late';
+    }
+    if (this.rpm < GREEN[0]) {
+      this.missed = true; // tez-tez bosib yashilni "ovlab" bo'lmaydi
+      return 'early';
+    }
+    this.#shift();
+    this.#boost(SHIFT_KICK, SHIFT_NITRO);
+    return 'shift';
   }
 
   steer(dir) {
@@ -99,7 +117,7 @@ export class Car {
 
   /**
    * Bir qadam. peer: { d, lanePos } | null.
-   * onEvent('shift' | 'late' | 'drift' | 'weak' | 'spin' | 'pickup' | 'finish')
+   * onEvent('late' | 'drift' | 'weak' | 'pickup' | 'finish')
    */
   step(onEvent, peer = null) {
     this.steps++;
@@ -114,20 +132,19 @@ export class Car {
     if (turn !== this.turn) {
       if (this.drift) this.#endDrift(onEvent);
       this.turn = turn;
-      this.driftUsed = false;
       this.gear = Math.min(this.gear, TURN_GEAR);
       this.rpm = this.redFor = 0;
+      this.missed = false;
     }
-    if (turn) this.#corner(turn, onEvent);
-    else this.#engine(onEvent);
-    this.hadGas = this.gas;
+    if (!turn) this.#engine(onEvent);
+    else if (this.sliding) this.drift = Math.min(DRIFT_TIME, this.drift + STEP);
 
     let target = this.#cruise(turn);
     let rate = target > this.v ? 2.6 : 1.3;
     if (this.burning) {
       target = NITRO_SPEED;
       rate = 5;
-    } else if (!this.gas) rate = target > this.v ? 2.6 : 0.4;
+    }
     if (turn) target *= 1 + turn.side * (this.lanePos - 1) * TURN_BONUS;
     this.drafting = this.isBehind(peer);
     if (this.drafting) {
@@ -152,10 +169,8 @@ export class Car {
 
   /** Motor intilayotgan tezlik. */
   #cruise(turn) {
-    if (!this.gas) return ROLL_SPEED;
     if (turn) return Math.min(TURN_SPEED, GEARS[this.gear][0] + 2);
-    if (this.rpm >= 1) return GEARS[this.gear][0] * 0.9; // motor bo'g'ilyapti
-    const low = this.gear ? GEARS[this.gear - 1][0] : ROLL_SPEED;
+    const low = this.gear ? GEARS[this.gear - 1][0] : 16;
     return low + (GEARS[this.gear][0] - low) * (this.gear === TOP ? 1 : Math.min(1, this.rpm / GREEN[0]));
   }
 
@@ -164,52 +179,32 @@ export class Car {
       this.rpm += (0.6 - this.rpm) * 3 * STEP;
       return;
     }
-    if (this.gas) {
-      this.rpm = Math.min(1, this.rpm + STEP / GEARS[this.gear][1]);
-      if (this.rpm < 1) return;
-      this.redFor += STEP;
-      if (this.redFor >= REDLINE_WAIT) this.#shift(false, onEvent);
-    } else if (this.hadGas && this.rpm >= GREEN[0]) this.#shift(this.rpm <= GREEN[1], onEvent);
-    else this.rpm = Math.max(0, this.rpm - 0.5 * STEP);
+    this.rpm = Math.min(1, this.rpm + STEP / GEARS[this.gear][1]);
+    if (this.rpm < 1) return;
+    this.redFor += STEP;
+    if (this.redFor < REDLINE_WAIT) return;
+    this.#shift();
+    onEvent('late');
   }
 
-  #shift(clean, onEvent) {
+  #shift() {
     this.gear++;
     this.rpm = this.redFor = 0;
-    if (clean) {
-      this.v = Math.min(MAX_SPEED, this.v + SHIFT_KICK);
-      this.#fill(SHIFT_NITRO);
-    }
-    onEvent(clean ? 'shift' : 'late');
+    this.missed = false;
   }
 
-  #corner(turn, onEvent) {
-    if (this.hold !== turn.side) {
-      if (this.drift) this.#endDrift(onEvent);
-      this.driftUsed = false;
-      return;
-    }
-    if (this.driftUsed) return;
-    this.drift += STEP;
-    if (this.drift < DRIFT_TIME) return;
-    // Ortiqcha ushlandi: tashqariga sirpanib, sekinlashadi.
-    this.drift = 0;
-    this.driftUsed = true;
-    this.v *= 0.74;
-    this.steer(-turn.side);
-    onEvent('spin');
-  }
-
-  /** Drift qancha uzoq bo'lsa, mukofoti shuncha katta; yashil zonada to'liq. */
+  /** Burilish tugadi: qancha uzoq ushlangan bo'lsa, turtki shuncha kuchli. */
   #endDrift(onEvent) {
     const power = this.drift / DRIFT_TIME;
     this.drift = 0;
-    this.driftUsed = true;
     if (power < DRIFT_MIN) return;
-    const gain = power >= GREEN[0] ? 1 : power * 0.6;
-    this.v = Math.min(MAX_SPEED, this.v + DRIFT_KICK * gain);
-    this.#fill(DRIFT_NITRO * gain);
-    onEvent(gain === 1 ? 'drift' : 'weak');
+    this.#boost(DRIFT_KICK * power, DRIFT_NITRO * power);
+    onEvent(power > 0.99 ? 'drift' : 'weak');
+  }
+
+  #boost(speed, nitro) {
+    this.v = Math.min(MAX_SPEED, this.v + speed);
+    this.#fill(nitro);
   }
 
   #fill(n) {
