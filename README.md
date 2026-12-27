@@ -71,7 +71,9 @@ Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini t
 
 Xonada **🎨 Bo‘yoq jangi** tanlansa, poyga o‘rniga qonsiz otishma boshlanadi. Hisob, kubok va shartlar poyga bilan umumiy.
 
-- Ekranni bosib surasiz: yurasiz. **OTISH** nishonga o‘zi oladi, bosib tursangiz ketma-ket otadi. Kompyuterda: strelkalar va probel.
+- Birinchi shaxs ko‘rinishi, telefon tik holatda. Ekranning chap tomoni: yurish, o‘ng tomonini surish: atrofga qarash.
+- **OTISH**ni bosib tursangiz ketma-ket otadi, ushlab sursangiz buriladi ham. Nishon sariq bo‘lsa, shar raqibga to‘g‘rilanadi.
+- Kompyuterda: WASD va ↑↓ yurish, ←→ yoki sichqonchani surish burilish, probel otish.
 - Raqibga **5 marta** bo‘yoq tekkizgan yutadi. 75 soniyada tugamasa, oldindagi yutadi; teng bo‘lsa, birinchi tekkizgan.
 - 4 ta shar bor, vaqt bilan to‘ladi. Qutilar 3 zarbada sinadi, devor sinmaydi.
 - Tegishni server hal qiladi (`shared/duel.js`). Robot bilan o‘ynaganda xuddi shu kod brauzerda ishlaydi.
@@ -115,7 +117,8 @@ client/
   src/forfeit.js   natija ekranidagi shart bloki
   src/race.js      bitta poyga
   src/duelgame.js  bitta bo‘yoq jangi
-  src/duelview.js  jang maydonini chizish
+  src/duelview.js  jangni o‘yinchi ko‘zi bilan chizish
+  src/gl3d.js      kichik 3D chizgich (WebGL2)
   src/peer.js      sherik harakatini silliqlash (interpolatsiya)
   src/render.js    yo‘l va mashinalarni chizish
   src/scenery.js   yo‘l manzaralari

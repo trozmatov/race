@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA, BALL_SPEED, BODY, buildArena, Duel, HITS_TO_WIN, Magazine, move, RUN_SPEED, SAFE_TIME, SPAWN } from '../shared/duel.js';
+import { aim, aimCone, ARENA, BALL_SPEED, BODY, buildArena, Duel, HITS_TO_WIN, Magazine, move, RUN_SPEED, SAFE_TIME, SPAWN } from '../shared/duel.js';
 import { DuelBot } from '../shared/duelbot.js';
 import { makeRandom } from '../shared/track.js';
 
@@ -108,6 +108,13 @@ test('vaqt tugasa: oldindagi yutadi, teng bo‘lsa durang', () => {
   assert.equal(two.over, false); // oltin tegish kutilmoqda
   two.advance(95.1);
   assert.deepEqual([two.over, two.winner], [true, null]);
+});
+
+test('nishon: yaqinda kengroq, uzoqda ham barmoq bilan ushlasa bo‘ladi', () => {
+  assert.ok(aimCone(15) > aimCone(60));
+  assert.ok(aimCone(120) >= 0.07 && aimCone(5) <= 0.3);
+  const { dx, dy } = aim({ x: 50, y: 100 }, { x: 50, y: 20, vx: 20, vy: 0 });
+  assert.ok(dx > 0.05 && dy < -0.9); // yurayotgan raqibning oldiga otadi
 });
 
 test('robotlar: jang tugaydi, tomonlar teng, kuchlisi ko‘proq yutadi', (t) => {

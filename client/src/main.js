@@ -79,8 +79,8 @@ function finale(times, reveal) {
 let botSkill = 0.55;
 let soloTheme = Math.floor(Math.random() * THEMES.length);
 let soloTitles = [];
-let duelSkill = 0.35;
-const adapt = (skill, won) => Math.max(0.15, Math.min(1, skill + (won ? 0.12 : -0.08)));
+let duelSkill = 0.2;
+const adapt = (skill, won) => Math.max(0.05, Math.min(1, skill + (won ? 0.12 : -0.08)));
 
 function startSolo() {
   solo = true;

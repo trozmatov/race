@@ -1,6 +1,6 @@
 import { REACT_GAP, REACTIONS } from '../../shared/constants.js';
 import {
-  AMMO, aim, BALL, BODY, buildArena, Duel, DUEL_TIME, flyBall, HITS_TO_WIN, ballAt, Magazine, move, SPAWN,
+  AMMO, aim, aimCone, BALL, BODY, buildArena, Duel, DUEL_TIME, firstBlock, flyBall, HITS_TO_WIN, ballAt, Magazine, move, SPAWN,
 } from '../../shared/duel.js';
 import { DuelBot } from '../../shared/duelbot.js';
 import { sound } from './audio.js';
@@ -10,10 +10,12 @@ import { listenDuel } from './input.js';
 
 const $ = (id) => document.getElementById(id);
 const SEND_HZ = 30;
+const TURN = 0.0068; // radian / piksel
+const KEY_TURN = 2.4; // radian/s, klaviaturada
 const PEER_DELAY = 0.1; // sherik harakatini silliqlash zaxirasi
 
 /**
- * Bitta "Bo'yoq jangi". O'z o'yinchimizni darhol yurgizadi, tegish va hisobni hakamdan (Duel) oladi:
+ * Bitta "Bo'yoq jangi": birinchi shaxs ko'rinishida. O'z o'yinchimizni darhol yurgizadi, tegish va hisobni hakamdan (Duel) oladi:
  * onlaynda hakam serverda, robot bilan o'ynaganda shu yerda (host).
  */
 export class DuelGame {
@@ -22,6 +24,8 @@ export class DuelGame {
     Object.assign(this, o);
     this.blocks = buildArena(o.seed);
     this.pos = { ...SPAWN[o.side] };
+    this.yaw = o.side ? Math.PI : 0; // 0: maydon tepasiga qaraydi
+    this.sees = this.locked = false;
     this.theirs = { ...SPAWN[1 - o.side], vx: 0, vy: 0 };
     this.path = [];
     this.magazine = new Magazine();
@@ -29,7 +33,7 @@ export class DuelGame {
     this.hits = [0, 0];
     this.safe = [0, 0];
     this.over = false;
-    this.input = { x: 0, y: 0, fire: false };
+    this.input = { x: 0, y: 0, turn: 0, fire: false };
     this.shots = 0;
     this.reactions = {};
     this.reactedAt = 0;
@@ -44,8 +48,9 @@ export class DuelGame {
     this.view = new DuelView(this.renderer, this);
     this.hud.start(this.me, null);
     this.#paintHud();
+    if (!this.view.ok) this.hud.banner('Brauzeringiz 3D ni ko‘rsata olmaydi, yangilab ko‘ring.');
     this.stopInput = listenDuel(this.renderer.canvas, this.input, {
-      onReact: (i) => this.react(i), onFire: () => { if (!this.over && this.time > 0 && this.magazine.count(this.time) < 1) sound.empty(); },
+      onLook: (dx) => this.turn(dx * TURN), onReact: (i) => this.react(i), onFire: () => { if (!this.over && this.time > 0 && this.magazine.count(this.time) < 1) sound.empty(); },
     });
     this.timer = setInterval(() => this.#send(), 1000 / SEND_HZ);
   }
@@ -64,12 +69,35 @@ export class DuelGame {
     this.safe = safe;
     this.pos = { x: at[this.side].x, y: at[this.side].y };
     this.path = [at[1 - this.side]];
+    this.yaw = this.#bearing(this.path[0]);
     Object.assign(this.magazine, ammo[this.side]);
     for (const [id, hp] of blocks) this.blocks[id].hp = hp;
   }
 
   #send() {
-    if (this.time > 0 && !this.over) this.onMove?.({ t: round(this.time), x: round(this.pos.x), y: round(this.pos.y) });
+    if (this.time > 0 && !this.over) this.onMove?.({ t: round(this.time), x: round(this.pos.x), y: round(this.pos.y), a: round(this.yaw) });
+  }
+
+  // --- Nishon ---
+
+  turn(angle) {
+    if (!this.over) this.yaw += angle;
+  }
+
+  #bearing({ x, y }) {
+    return Math.atan2(x - this.pos.x, this.pos.y - y);
+  }
+
+  /** Raqib nishondami. Nishonda bo'lsa, u yursa ko'z ham unga biroz ergashadi. */
+  #sight() {
+    const { pos, theirs } = this;
+    const at = this.#bearing(theirs);
+    const off = Math.atan2(Math.sin(at - this.yaw), Math.cos(at - this.yaw));
+    const was = this.locked && this.lastBearing;
+    this.sees = !firstBlock(pos, theirs, this.blocks);
+    this.locked = this.sees && Math.abs(off) < aimCone(Math.hypot(theirs.x - pos.x, theirs.y - pos.y));
+    if (this.locked && was !== false) this.yaw += Math.atan2(Math.sin(at - was), Math.cos(at - was)) * 0.55;
+    this.lastBearing = at;
   }
 
   // --- Sherik ---
@@ -99,9 +127,10 @@ export class DuelGame {
     theirs.y += (now.y + vy * PEER_DELAY - theirs.y) * k;
     theirs.vx = vx;
     theirs.vy = vy;
+    theirs.a = this.path.at(-1)?.a;
   }
 
-  // --- Reaksiyalar (Race bilan bir xil) ---
+  // --- Reaksiyalar ---
 
   react(i) {
     const now = performance.now();
@@ -117,9 +146,14 @@ export class DuelGame {
     if (who === 'peer') buzz('react');
   }
 
-  emoji(who) {
-    const r = this.reactions[who];
-    return r && r.until > performance.now() ? r.symbol : '';
+  /** Reaksiyalar ismlar yonida ko'rinadi: raqib devor ortida bo'lishi mumkin. */
+  #paintReactions() {
+    for (const who of ['me', 'peer']) {
+      const r = this.reactions[who];
+      const text = r && r.until > performance.now() ? r.symbol : '';
+      const el = $(`duel-${who}-react`);
+      if (el.textContent !== text) el.textContent = text;
+    }
   }
 
   // --- Hakam xabarlari ---
@@ -145,9 +179,10 @@ export class DuelGame {
       this.safe[1 - e.side] = e.safe;
       this.balls = this.balls.filter((b) => b.id !== e.id);
       const at = lost ? this.pos : this.theirs;
-      this.view.splat(at.x, at.y, this.#color(e.side), 9);
-      this.view.burst(at.x, at.y, [this.#color(e.side), '#ffffff'], 26);
+      this.view.floorSplat(at.x, at.y, this.#color(e.side));
+      if (!lost) this.view.burst(at.x, at.y, [this.#color(e.side), '#ffffff'], 30);
       if (lost) {
+        this.view.hurt(this.#color(e.side));
         sound.hurt();
         buzz('photo');
       } else {
@@ -181,15 +216,20 @@ export class DuelGame {
     this.#countdown(t);
     if (t > 0 && !this.over) this.#play(t, dt);
     this.#trackPeer(Math.max(0, t), dt);
+    this.#sight();
+    this.ammo = this.magazine.count(Math.max(0, t)) / AMMO;
+    this.#paintReactions();
     this.view.draw(dt, t);
     this.#paintClock(t);
   }
 
   #play(t, dt) {
-    // Tepada boshlagan o'yinchining maydoni teskari ko'rsatiladi, shuning uchun joystik ham teskari.
-    const flip = this.side ? -1 : 1;
     const { input, pos, host } = this;
-    if (input.x || input.y) move(pos, input.x * flip, input.y * flip, dt, this.blocks);
+    if (input.turn) this.turn(input.turn * KEY_TURN * dt);
+    if (input.x || input.y) { // joystik ko'z qaragan tomonga nisbatan
+      const cos = Math.cos(this.yaw), sin = Math.sin(this.yaw);
+      move(pos, input.x * cos - input.y * sin, input.x * sin + input.y * cos, dt, this.blocks);
+    }
     if (input.fire) this.#shoot(t);
     if (host) {
       host.report(this.side, { t, ...pos }, t);
@@ -205,7 +245,7 @@ export class DuelGame {
       if (!end) return true;
       if (end !== 'body') {
         const { x, y } = ballAt(ball, ball.at);
-        this.view.splat(x, y, this.#color(ball.side), 3.4);
+        this.view.splat(x, y, this.#color(ball.side), end);
       }
       return false;
     });
@@ -213,7 +253,8 @@ export class DuelGame {
 
   #shoot(t) {
     if (!this.magazine.take(t)) return;
-    const { dx, dy } = aim(this.pos, this.theirs);
+    const { dx, dy } = this.locked ? aim(this.pos, this.theirs) : { dx: Math.sin(this.yaw), dy: -Math.cos(this.yaw) };
+    this.view.shoot();
     const n = ++this.shots;
     this.balls.push({ n, side: this.side, x: this.pos.x, y: this.pos.y, dx, dy, t, at: t });
     sound.shoot();

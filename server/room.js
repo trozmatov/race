@@ -179,7 +179,7 @@ export class Room {
     const duel = this.phase === 'racing' && this.race.duel;
     if (!duel || !s || this.#elapsed < 0) return;
     if (duel.report(this.players.indexOf(player), s, this.#elapsed)) {
-      this.peerOf(player)?.socket?.volatile.emit('duel:peer', { t: s.t, x: s.x, y: s.y });
+      this.peerOf(player)?.socket?.volatile.emit('duel:peer', { t: s.t, x: s.x, y: s.y, a: Number.isFinite(s.a) ? s.a : undefined });
     }
   }
 

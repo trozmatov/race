@@ -71,7 +71,8 @@
       <button class="btn green" id="btn-ready">Tayyorman</button>
       <p class="hint" id="lobby-hint"></p>
       <ul class="tips" data-game="boyoq">
-        <li>Ekranni bosib suring: <b>yurasiz</b>. <b>OTISH</b> tugmasi: nishonga o‘zi oladi.</li>
+        <li>Ekranning <b>chap tomoni</b>: yurish. <b>O‘ng tomonini suring</b>: atrofga qaraysiz.</li>
+        <li>Nishon <b>sariq</b> bo‘ldimi? <b>OTISH</b>! Tugmani ushlab, surib ham burilsa bo‘ladi.</li>
         <li>Raqibga <b>5 marta</b> bo‘yoq tekkizgan yutadi.</li>
         <li>Shar uchib kelyaptimi? <b>Yo‘nalishni o‘zgartiring</b> yoki devor ortiga o‘ting.</li>
         <li>Qutilar <b>3 zarbada</b> sinadi, devor sinmaydi.</li>
@@ -115,9 +116,9 @@
   <div id="screen-duel" hidden>
     <div class="duel-hud" id="duel-hud">
       <button class="icon" data-quit aria-label="Jangdan chiqish">✕</button>
-      <div class="duel-side" id="duel-me"><b></b><span></span></div>
+      <div class="duel-side" id="duel-me"><b></b><span></span><em id="duel-me-react"></em></div>
       <strong id="duel-clock"></strong>
-      <div class="duel-side right" id="duel-peer"><b></b><span></span></div>
+      <div class="duel-side right" id="duel-peer"><b></b><span></span><em id="duel-peer-react"></em></div>
     </div>
     <div class="duel-pad" id="duel-pad">
       <button class="fire" id="pad-fire" aria-label="Otish"><span>OTISH</span><i></i><i></i><i></i><i></i></button>

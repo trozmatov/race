@@ -5,7 +5,7 @@ export const ARENA = { w: 100, h: 130 };
 export const BODY = 4.2; // o'yinchi radiusi
 export const BALL = 1.7; // bo'yoq shari radiusi
 export const RUN_SPEED = 32; // birlik/s
-export const BALL_SPEED = 85;
+export const BALL_SPEED = 120;
 export const COOLDOWN = 0.32; // otishlar orasi, soniya
 export const AMMO = 4;
 export const RELOAD = 1.15; // bitta shar shuncha soniyada to'ladi
@@ -65,7 +65,10 @@ export function firstBlock(from, to, blocks) {
   return null;
 }
 
-/** Avtomatik nishon: raqibning (x, y) o'rni va (vx, vy) tezligi bo'yicha birlik yo'nalish. */
+/** Nishon chizig'i raqibga shuncha yaqin bo'lsa (radian), otish unga to'g'rilanadi. */
+export const aimCone = (dist) => Math.min(0.3, Math.max(0.075, Math.atan((BODY + 2) / dist)));
+
+/** Raqibga aniq yo'nalish: raqibning (x, y) o'rni va (vx, vy) tezligi bo'yicha birlik yo'nalish. */
 export function aim(from, target) {
   let time = Math.hypot(target.x - from.x, target.y - from.y) / BALL_SPEED;
   let dx = 0, dy = -1;

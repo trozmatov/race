@@ -60,24 +60,35 @@ export function listenControls(surface, { onSteer, onGas, onNitro, onReact }) {
 
 const STICK = 46; // px: joystik shuncha surilsa, to'la tezlik
 /**
- * "Bo'yoq jangi" boshqaruvi: ekranning istalgan joyini bosib surish = yurish, OTISH tugmasi (bosib tursa ham bo'ladi).
- * Klaviatura: strelkalar yoki WASD, probel. Holat input = { x, y, fire, stick } ga yoziladi.
+ * "Bo'yoq jangi" boshqaruvi: ekranning chap yarmi yurish joystiki, o'ng yarmini surish atrofga qarash.
+ * OTISH tugmasini ushlab surish ham buradi: bitta barmoq bilan nishonga olib otsa bo'ladi.
+ * Klaviatura: WASD va ↑↓ yurish, ←→ burilish, probel otish; sichqonchani bosib surish: burilish.
+ * Holat input = { x, y, turn, fire, stick } ga yoziladi, burilish onLook(piksel) ga.
  */
-export function listenDuel(surface, input, { onReact, onFire }) {
+export function listenDuel(surface, input, { onLook, onReact, onFire }) {
   const abort = new AbortController();
   const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal, passive: false });
-  let finger = null;
-  const keys = new Set();
+  let walker = null; // joystikdagi barmoq
+  const looks = new Map(); // burayotgan barmoqlar: id -> oxirgi x
+
+  const look = (e) => {
+    const last = looks.get(e.pointerId);
+    if (last === undefined) return;
+    looks.set(e.pointerId, e.clientX);
+    onLook(e.clientX - last);
+  };
 
   listen(surface, 'pointerdown', (e) => {
-    if (finger !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
-    finger = e.pointerId;
-    surface.setPointerCapture?.(finger);
-    input.stick = { x: e.clientX, y: e.clientY };
+    surface.setPointerCapture?.(e.pointerId);
+    if (walker === null && e.pointerType !== 'mouse' && e.clientX < window.innerWidth / 2) {
+      walker = e.pointerId;
+      input.stick = { x: e.clientX, y: e.clientY };
+    } else looks.set(e.pointerId, e.clientX);
   });
   listen(surface, 'pointermove', (e) => {
-    if (e.pointerId !== finger) return;
+    if (e.pointerId !== walker) return look(e);
     const dx = e.clientX - input.stick.x, dy = e.clientY - input.stick.y;
     const len = Math.hypot(dx, dy);
     const k = len < 6 ? 0 : 1 / Math.max(STICK * 0.6, len); // ozgina titrash hisobga olinmaydi
@@ -89,8 +100,10 @@ export function listenDuel(surface, input, { onReact, onFire }) {
     }
   });
   const drop = (e) => {
-    if (e && e.pointerId !== finger) return;
-    finger = null;
+    if (e) looks.delete(e.pointerId);
+    else looks.clear();
+    if (e && e.pointerId !== walker) return;
+    walker = null;
     input.stick = null;
     input.x = input.y = 0;
   };
@@ -105,24 +118,33 @@ export function listenDuel(surface, input, { onReact, onFire }) {
   listen(fire, 'pointerdown', (e) => {
     e.preventDefault();
     fire.setPointerCapture?.(e.pointerId);
+    looks.set(e.pointerId, e.clientX);
     shoot(true);
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(fire, type, () => shoot(false));
+  listen(fire, 'pointermove', look);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    listen(fire, type, (e) => {
+      looks.delete(e.pointerId);
+      shoot(false);
+    });
+  }
   $('reactions').querySelectorAll('button').forEach((b, i) => listen(b, 'pointerdown', (e) => {
     e.preventDefault();
     onReact(i);
   }));
 
-  const DIRS = {
-    ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
+  // [yon, oldinga, burilish]
+  const KEYS = {
+    KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyW: [0, -1, 0], KeyS: [0, 1, 0],
+    ArrowUp: [0, -1, 0], ArrowDown: [0, 1, 0], ArrowLeft: [0, 0, -1], ArrowRight: [0, 0, 1],
   };
+  const keys = new Set();
   const walk = () => {
-    input.x = Math.sign([...keys].reduce((n, k) => n + DIRS[k][0], 0));
-    input.y = Math.sign([...keys].reduce((n, k) => n + DIRS[k][1], 0));
+    [input.x, input.y, input.turn] = [0, 1, 2].map((i) => Math.sign([...keys].reduce((n, k) => n + KEYS[k][i], 0)));
   };
   listen(window, 'keydown', (e) => {
     if (/^Digit[1-4]$/.test(e.code) && !e.repeat) onReact(Number(e.code[5]) - 1);
-    if (!DIRS[e.code] && e.code !== 'Space') return;
+    if (!KEYS[e.code] && e.code !== 'Space') return;
     e.preventDefault();
     if (e.repeat) return;
     if (e.code === 'Space') return shoot(true);
@@ -135,6 +157,7 @@ export function listenDuel(surface, input, { onReact, onFire }) {
   });
   listen(window, 'blur', () => {
     keys.clear();
+    walk();
     shoot(false);
     drop();
   });

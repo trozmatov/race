@@ -426,9 +426,9 @@ test('bo‘yoq jangi: tanlash, otish, natija, kubok hisobi umumiy', async (t) =>
   room.race.duel.blocks = [];
 
   const moved = once(b, 'duel:peer');
-  a.emit('duel:move', { t: 1, x: 50, y: 119 });
+  a.emit('duel:move', { t: 1, x: 50, y: 119, a: 0.5 });
   a.emit('duel:move', null);
-  assert.equal((await moved)[0].y, 119);
+  assert.deepEqual((await moved)[0], { t: 1, x: 50, y: 119, a: 0.5 });
   assert.ok((await a.ask('finish', { ms: 60000 }).catch(() => ({}))).error !== undefined || room.phase === 'racing');
 
   room.race.duel.players[0].hits = 4;
