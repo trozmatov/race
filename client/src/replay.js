@@ -1,5 +1,6 @@
 import { TRACK_LENGTH } from '../../shared/constants.js';
 import { sound } from './audio.js';
+import { buzz } from './haptics.js';
 import { formatGap } from './ui.js';
 
 const RATE = 0.2; // vaqt shuncha marta sekin
@@ -33,6 +34,7 @@ export class Replay {
       this.t = this.first;
       this.caption.textContent = `${formatGap(this.cars[1].ms - this.cars[0].ms)} soniya!`;
       sound.photo();
+      buzz('photo');
     }
     if (this.crossed && this.hold > 0) this.hold -= dt;
     else this.t += dt * RATE;

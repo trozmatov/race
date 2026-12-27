@@ -167,7 +167,11 @@ input::placeholder { color: #7485a8; font-weight: 500; }
   background: rgba(16, 24, 44, .92); font-size: 18px; display: grid; place-items: center; padding: 0;
 }
 .mute { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: max(8px, calc(50% - 232px)); }
-.mute svg { width: 24px; height: 24px; }
+/* Bosh ekranda ovoz tugmasi yonida, poygada uning tagida; boshqa ekranlarda matnni to'smasin */
+.vibro { display: none; position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(max(8px, 50% - 232px) + 54px); }
+[data-screen="home"] .vibro, [data-screen="race"] .vibro { display: grid; }
+[data-screen="race"] .vibro { top: calc(62px + env(safe-area-inset-top)); right: max(8px, calc(50% - 232px)); }
+.vibro svg, .mute svg { width: 24px; height: 24px; }
 .hud-big {
   position: absolute; inset: 0 0 34%; display: grid; place-items: center; text-align: center;
   font: 400 clamp(72px, 26vw, 150px)/1 var(--display); color: var(--yellow);

@@ -230,6 +230,13 @@ export function paintSoloResult(me, ms, bot, botMs, titles) {
 export const formatGap = (ms) => (ms / 1000).toFixed(ms < 10 ? 3 : 2);
 const formatTime = (ms) => `${(ms / 1000).toFixed(2)} s`;
 
+export function paintVibration(on) {
+  const b = $('btn-vibro');
+  b.setAttribute('aria-label', on ? 'Vibratsiyani o‘chirish' : 'Vibratsiyani yoqish');
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="8" y="4" width="8" height="16" rx="2"/>${
+    on ? '<path d="M4.5 9v6M1.5 10.5v3M19.5 9v6M22.5 10.5v3"/>' : '<path d="M3 3l18 18"/>'}</svg>`;
+}
+
 const SPEAKER = '<path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/>';
 export function paintMute(muted) {
   const b = $('btn-mute');

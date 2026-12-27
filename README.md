@@ -65,6 +65,7 @@ Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini t
 - **Foto-finish:** farq 0,4 soniyadan kam bo‘lsa, marra sekin ko‘rsatiladi.
 - **Manzaralar:** Tungi shahar, Qizilqum, Qorli dovon, Samarqand navbat bilan almashadi.
 - **Natija rasmi:** «Rasmini ulashish» telefonda ulashish oynasini ochadi, kompyuterda faylni saqlaydi.
+- **Vibratsiya:** Android’da toza uzatma, to‘la drift, nitro, raqib reaksiyasi va marrada. iPhone brauzerlari buni qo‘llamaydi.
 
 ### Shart
 
@@ -110,7 +111,7 @@ client/
   src/cars.js      mashina shakllari
   src/draw.js      mashina, avatar, ⚡ rasmlari
   src/effects.js   uchqun, konfetti
-  src/hud.js, audio.js, input.js, net.js, style.css
+  src/hud.js, audio.js, haptics.js, input.js, net.js, style.css
 test/              avtomatik testlar
 ```
 

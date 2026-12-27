@@ -5,6 +5,7 @@ import { COUNTDOWN_MS, PHOTO_FINISH_MS, THEMES } from '../../shared/constants.js
 import { pickTitles } from '../../shared/titles.js';
 import { isMuted, sound, toggleMute, unlockAudio } from './audio.js';
 import { freezeForfeit, initForfeit } from './forfeit.js';
+import { canVibrate, isVibrating, toggleVibration } from './haptics.js';
 import { hud } from './hud.js';
 import { lockPage } from './input.js';
 import { request, serverNow, session, socket, syncClock } from './net.js';
@@ -13,7 +14,7 @@ import { Renderer } from './render.js';
 import { Replay } from './replay.js';
 import { resultImage, shareImage } from './share.js';
 import {
-  $, checkProfile, colorName, hexOf, initHome, initPickers, notice, paintLobby, paintMute, paintResult, paintSoloResult,
+  $, checkProfile, colorName, hexOf, initHome, initPickers, notice, paintLobby, paintMute, paintResult, paintSoloResult, paintVibration,
   paintPicker, picture, profile, setInvite, show,
 } from './ui.js';
 
@@ -398,6 +399,7 @@ async function copyInvite() {
   notice('lobby-notice', ok ? 'Havola nusxalandi. Uni sherigingizga yuboring!' : `Havola: ${url}`);
 }
 
+$('btn-vibro').onclick = () => paintVibration(toggleVibration());
 $('btn-mute').onclick = () => paintMute(toggleMute());
 for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, unlockAudio);
 document.addEventListener('click', (e) => { if (e.target.closest('.btn, .swatch, .picker button')) sound.click(); });
@@ -415,6 +417,8 @@ initPickers((id) => {
 });
 initForfeit();
 paintMute(isMuted());
+paintVibration(isVibrating());
+$('btn-vibro').hidden = !canVibrate;
 const inviteCode = new URLSearchParams(location.search).get('xona');
 if (/^\d{4}$/.test(inviteCode ?? '')) {
   if (session.get()?.code !== inviteCode) session.set(null); // yangi taklif eski xonadan ustun

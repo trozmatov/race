@@ -5,6 +5,7 @@ import { driveBot } from '../../shared/bot.js';
 import { buildTrack, turnAt } from '../../shared/track.js';
 import { Car, STEP } from '../../shared/car.js';
 import { setEngine, sound, stopEngine } from './audio.js';
+import { buzz } from './haptics.js';
 import { listenControls } from './input.js';
 import { PeerMotion } from './peer.js';
 import { CAR_Y } from './render.js';
@@ -101,6 +102,7 @@ export class Race {
   showReaction(who, i) {
     this.reactions[who] = { symbol: REACTIONS[i], until: performance.now() + 1600 };
     sound.react();
+    if (who === 'peer') buzz('react');
   }
 
   #emoji(who) {
@@ -127,7 +129,10 @@ export class Race {
   nitro() {
     if (this.time < 0 || this.car.finishTime !== null) return;
     this.#advance();
-    (this.car.shoot() ? sound.nitro : sound.empty)();
+    if (this.car.shoot()) {
+      sound.nitro();
+      buzz('nitro');
+    } else sound.empty();
   }
 
   #burst(colors) {
@@ -171,6 +176,7 @@ export class Race {
     const r = this.renderer;
     if (type === 'finish') {
       sound.finish();
+      buzz('finish');
       r.effects.confetti(r.w, r.h);
       this.onFinish?.(Math.round(this.car.finishTime * 1000), this.stats());
     } else if (live && type === 'pickup') {
@@ -185,6 +191,7 @@ export class Race {
       this.learned[type]++;
       this.#burst(type === 'shift' ? ['#35f28a', '#ffffff'] : ['#22b8ff', '#35f28a', '#ffffff']);
     }
+    if (type === 'shift') buzz('shift');
     sound[type]();
     const [text, good] = {
       shift: ['TOZA!', true], drift: ['ZO‘R DRIFT!', true], weak: ['Drift: uzoqroq ushlang', false],
@@ -220,6 +227,9 @@ export class Race {
     if (t >= 0) this.#advance();
     this.#countdown(t);
     if (!this.alive) return;
+    const full = car.drift >= DRIFT_TIME;
+    if (full && !this.driftFull) buzz('drift');
+    this.driftFull = full;
 
     const now = performance.now() / 1000;
     if (car.sliding && !renderer.effects.calm) {
