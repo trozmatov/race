@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { io as connect } from 'socket.io-client';
 import { createApp } from '../server/app.js';
 import { Deck, fillNames, levelOf, TASKS } from '../server/tasks.js';
+import { cleanStats, pickTitles } from '../shared/titles.js';
 import { CAR_COLORS, TRACK_LENGTH } from '../shared/constants.js';
 
 const ALI = { name: 'Ali', color: 'kok' };
@@ -81,8 +82,8 @@ test('poyga: bir xil seed, holat uzatish, g‘olib, hisob va qayta boshlash', as
 
   for (const c of [a, b]) c.emit('state', { t: 57, d: TRACK_LENGTH - 5, l: 1, v: 40, n: 0.5, f: 0 });
   const res = once(a, 'race:result');
-  await b.ask('finish', 61000); // birinchi yetib kelgan xabar g'olib degani emas
-  await a.ask('finish', 58500);
+  await b.ask('finish', { ms: 61000 }); // birinchi yetib kelgan xabar g'olib degani emas
+  await a.ask('finish', { ms: 58500 });
   const [r] = await res;
   assert.equal(r.winnerId, ra.id);
   assert.deepEqual(r.times, { [ra.id]: 58500, [rb.id]: 61000 });
@@ -124,7 +125,7 @@ test('aldab tez marraga yetib bo‘lmaydi', async (t) => {
   const env = await setup(t);
   const { a, b, code } = await pair(env);
   await begin(a, b);
-  await a.ask('finish', 1000);
+  await a.ask('finish', { ms: 1000 });
   assert.equal(env.srv.rooms.get(code).players[0].finish, null);
 });
 
@@ -134,7 +135,7 @@ test('ikkinchi o‘yinchi marraga yetmasa ham poyga tugaydi', async (t) => {
   await begin(a, b);
   rewind(env.srv, code, 70);
   a.emit('state', { t: 57, d: TRACK_LENGTH - 5, l: 1, v: 40, n: 0.5, f: 0 });
-  a.emit('finish', 58000);
+  a.emit('finish', { ms: 58000 });
   const [r] = await once(a, 'race:result');
   assert.equal(r.winnerId, ra.id);
   assert.equal(r.times[rb.id], null);
@@ -181,7 +182,7 @@ async function finishRace(env, code, a, b, ta, tb) {
   for (const [c, ms] of [[a, ta], [b, tb]]) {
     if (ms === null) continue;
     c.emit('state', { t: ms / 1000 - 0.2, d: TRACK_LENGTH - 5, l: 1, v: 40, n: 0.5, f: 0 });
-    await c.ask('finish', ms);
+    await c.ask('finish', { ms: ms });
   }
   await res;
   await sleep(20);
@@ -260,7 +261,7 @@ test('ikki karra yoki hech narsa: yutqazsa qo‘shiladi, yutsa bekor, ko‘pi bi
   await stake();
   await finishRace(env, code, a, b, 58000, 64000);
   let f = await act(a, 'card', { card: 0 });
-  assert.deepEqual(f.tasks.map((x) => x.level), ['orta', 'ogir']);
+  assert.deepEqual(f.tasks.map((x) => x.level), ['orta', 'orta']);
   await stake();
   await finishRace(env, code, a, b, 58000, 58500);
   f = await act(a, 'card', { card: 0 });
@@ -292,6 +293,85 @@ test('ikki karra yoki hech narsa: yutqazsa qo‘shiladi, yutsa bekor, ko‘pi bi
   assert.equal(again.staked, false);
 });
 
+test('kubok: uchinchi g‘alabada og‘ir shart, tavakkalsiz, keyin hisob noldan', async (t) => {
+  const env = await setup(t);
+  const { a, b, ra, code } = await pair(env);
+  const themes = new Set();
+  for (let i = 1; i <= 3; i++) {
+    const [info] = await begin(a, b);
+    themes.add(info.theme);
+    await finishRace(env, code, a, b, 58000, 58100);
+    assert.equal(a.state.players[0].score, i);
+    assert.equal(a.state.forfeit.cup, i === 3);
+    if (i < 3) await act(a, 'forgive');
+  }
+  assert.equal(themes.size, 3); // manzara har safar boshqa
+  assert.equal(a.state.forfeit.level, 'ogir');
+  assert.equal(a.state.players[0].cups, 1);
+  assert.equal(env.srv.rooms.get(code).result.cup, true);
+  assert.equal((await act(a, 'card', { card: 0 })).canGamble, false);
+  await act(a, 'forgive');
+  await begin(a, b);
+  await sleep(20);
+  assert.deepEqual(a.state.players.map((p) => [p.score, p.cups]), [[0, 1], [0, 0]]);
+  assert.equal(a.state.players[0].id, ra.id);
+});
+
+test('kubok tavakkal poygasida hal bo‘lsa: eski shart bekor, yangi shart sobiq g‘olibga', async (t) => {
+  const env = await setup(t);
+  const { a, b, rb, code } = await pair(env);
+  await begin(a, b);
+  await finishRace(env, code, a, b, 58000, 58100);
+  await act(a, 'card', { card: 0 });
+  env.srv.rooms.get(code).players[1].score = 2;
+  await act(b, 'gamble');
+  await act(a, 'accept');
+  await finishRace(env, code, a, b, 58100, 58000);
+  const f = b.state.forfeit;
+  assert.deepEqual([f.winnerId, f.stage, f.cup, f.voided, f.tasks.length], [rb.id, 'pick', true, true, 0]);
+});
+
+test('mashina: noto‘g‘risi sportga tushadi, poygalar orasida almashadi, poygada yo‘q', async (t) => {
+  const env = await setup(t);
+  const a = await env.client();
+  const b = await env.client();
+  const { state } = await a.ask('room:create', { ...ALI, car: 'tank' });
+  assert.equal(state.players[0].car, 'sport');
+  await b.ask('room:join', { ...LOLA, car: 'yuk', code: state.code });
+  a.emit('car', 'matiz');
+  a.emit('car', 'constructor');
+  await sleep(40);
+  assert.deepEqual(b.state.players.map((p) => p.car), ['matiz', 'yuk']);
+  await begin(a, b);
+  a.emit('car', 'drift');
+  await sleep(40);
+  assert.equal(env.srv.rooms.get(state.code).players[0].car, 'matiz');
+});
+
+test('reaksiya raqibga boradi, tez-tez va noto‘g‘risi o‘tmaydi', async (t) => {
+  const env = await setup(t);
+  const { a, b } = await pair(env);
+  const got = [];
+  b.on('peer:react', (i) => got.push(i));
+  a.emit('react', 0); // poygadan tashqarida
+  await begin(a, b);
+  for (const i of [9, 'constructor', null, 2, 1]) a.emit('react', i);
+  await sleep(50);
+  assert.deepEqual(got, [2]);
+});
+
+test('unvonlar: ikki xil, statistikaga mos, buzuq ma’lumotga chidamli', () => {
+  const base = { start: null, clean: 5, early: 0, late: 2, turns: 9, drift: 0.7, shots: 8, tank: 0.2, pickups: 8, draft: 1, lead: 0.5, reacts: 0 };
+  const names = (x, y) => pickTitles([{ stats: x && { ...base, ...x }, won: true }, { stats: y && { ...base, ...y }, won: false }]).map((v) => v.name);
+  assert.deepEqual(names({ lead: 0.1 }, { lead: 0.9 }), ['Oxirgi soniya qahramoni', 'Erta quvongan']);
+  assert.deepEqual(names({ drift: 1 }, null), ['Drift ustasi', 'Yo‘lda qolib ketgan']);
+  const same = names({ drift: 1 }, { drift: 1 });
+  assert.notEqual(same[0], same[1]);
+  const odd = cleanStats({ clean: 'x', shots: 1e9, tank: -4, start: '<b>' });
+  assert.deepEqual([odd.clean, odd.shots, odd.tank, odd.start], [0, 60, 0, null]);
+  assert.equal(pickTitles([{ stats: cleanStats(null), won: false }]).length, 1);
+});
+
 test('tavakkal poygasi durang bo‘lsa shart va tavakkal qoladi; sherik chiqsa bekor', async (t) => {
   const env = await setup(t);
   const { a, b, code } = await pair(env);
@@ -308,7 +388,8 @@ test('tavakkal poygasi durang bo‘lsa shart va tavakkal qoladi; sherik chiqsa b
 });
 
 test('shartlar: farqqa qarab og‘irlik, ism bilan, takrorlanmaydi', () => {
-  assert.deepEqual([0, 999, 1000, 4000, 4001, null].map(levelOf), ['yengil', 'yengil', 'orta', 'orta', 'ogir', 'ogir']);
+  assert.deepEqual([0, 999, 1000, 9000, null].map((g) => levelOf(g)), ['yengil', 'yengil', 'orta', 'orta', 'orta']);
+  assert.equal(levelOf(10, true), 'ogir');
   for (const [level, list] of Object.entries(TASKS)) {
     assert.ok(list.length >= 10);
     const deck = new Deck();

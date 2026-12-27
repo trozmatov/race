@@ -45,13 +45,34 @@ Xato uchun jazo yo‘q: hech narsa bosmasangiz ham marraga yetasiz, faqat kechro
 
 **Kompyuter bilan poyga:** raqib yutsangiz kuchayadi, yutqazsangiz yengillashadi.
 
+### Mashinalar
+
+| | Kuchli tomoni | Zaif tomoni |
+|---|---|---|
+| Sport | hammasi o‘rtacha | – |
+| Matiz | yashil zonasi keng | tezligi biroz past |
+| Drift | driftdan kuchli turtki | nitrosi qisqaroq |
+| Muskul | nitrosi uzunroq | driftdan foydasi kam |
+| Yuk mashinasi | raqib orqasida juda tez | sekin jo‘naydi |
+
+Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini tekshiradi. Mashinani xonada va poygalar orasida almashtirish mumkin.
+
+### Kubok, unvon va hazillar
+
+- **Kubok:** kim avval 3 marta yutsa, kubok uniki. Keyin hisob noldan boshlanadi.
+- **Unvonlar:** har poygadan keyin ikkalasiga haydashiga qarab hazil unvon beriladi.
+- **Reaksiyalar:** poyga paytida 😂 😱 👋 🐢 (kompyuterda 1–4) raqibning ekranida ham chiqadi.
+- **Foto-finish:** farq 0,4 soniyadan kam bo‘lsa, marra sekin ko‘rsatiladi.
+- **Manzaralar:** Tungi shahar, Qizilqum, Qorli dovon, Samarqand navbat bilan almashadi.
+- **Natija rasmi:** «Rasmini ulashish» telefonda ulashish oynasini ochadi, kompyuterda faylni saqlaydi.
+
 ### Shart
 
-| Farq | Shart |
+| Natija | Shart |
 |---|---|
-| 1 soniyadan kam | yengil |
-| 1–4 soniya | o‘rtacha |
-| 4 soniyadan ko‘p yoki marraga yetmagan | og‘ir |
+| Farq 1 soniyadan kam | yengil |
+| Farq ko‘proq yoki marraga yetmagan | o‘rtacha |
+| Kubok yutqazildi | og‘ir, tavakkal qilib bo‘lmaydi |
 
 1. G‘olib uchta yopiq kartadan birini ochadi yoki shartni o‘zi yozadi.
 2. Yutqazgan **Boshladim** ni bosadi (taymer ketadi) yoki **Ikki karra yoki hech narsa** deb revansh so‘raydi: yutsa shart bekor, yutqazsa yana bitta qo‘shiladi. Ketma-ket ko‘pi bilan 2 marta, g‘olib rad etishi mumkin.
@@ -66,7 +87,9 @@ shared/            server va brauzer uchun umumiy
   constants.js     tezlik, masofa, vaqtlar, ranglar (balans shu yerda)
   track.js         seed bo‘yicha burilishlar va ⚡
   car.js           mashina fizikasi: uzatma, drift, nitro, havo oqimi
+  cars.js          mashinalar va ularning xususiyatlari
   bot.js           kompyuter haydovchi
+  titles.js        hazil unvonlar
 server/
   index.js         ishga tushirish (PORT, 0.0.0.0)
   app.js           Express va Socket.io hodisalari
@@ -81,6 +104,10 @@ client/
   src/race.js      bitta poyga
   src/peer.js      sherik harakatini silliqlash (interpolatsiya)
   src/render.js    yo‘l va mashinalarni chizish
+  src/scenery.js   yo‘l manzaralari
+  src/replay.js    foto-finish
+  src/share.js     ulashiladigan natija rasmi
+  src/cars.js      mashina shakllari
   src/draw.js      mashina, avatar, ⚡ rasmlari
   src/effects.js   uchqun, konfetti
   src/hud.js, audio.js, input.js, net.js, style.css

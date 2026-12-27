@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { freeColor, MAX_SPEED, TRACK_LENGTH } from '../shared/constants.js';
+import { CUP_WINS, freeColor, MAX_SPEED, REACT_GAP, REACTIONS, THEMES, TRACK_LENGTH } from '../shared/constants.js';
+import { cleanStats, pickTitles } from '../shared/titles.js';
 import { Forfeit } from './forfeit.js';
 import { Deck } from './tasks.js';
 
@@ -26,6 +27,8 @@ export class Room {
     this.result = null;
     this.forfeit = null; // oxirgi poyganing sharti
     this.staked = false; // hozirgi poyga "ikki karra yoki hech narsa"mi
+    this.cupOver = false; // oxirgi poyga kubokni hal qildi
+    this.theme = randomInt(THEMES.length);
     this.deck = new Deck();
   }
 
@@ -36,7 +39,7 @@ export class Room {
     const color = freeColor(profile.color, this.players[0]?.color);
     const player = {
       id: randomUUID().slice(0, 8), token: randomUUID(), ...profile, color, socket,
-      ready: false, score: 0, state: null, finish: null, timer: null,
+      ready: false, score: 0, cups: 0, stats: null, title: null, reactedAt: 0, state: null, finish: null, timer: null,
     };
     this.players.push(player);
     this.broadcastState();
@@ -84,9 +87,17 @@ export class Room {
     if (!this.players.length) return this.onEmpty(this);
     const [rest] = this.players;
     rest.ready = false;
-    rest.score = 0; // yangi raqib bilan hisob noldan
+    rest.score = rest.cups = 0; // yangi raqib bilan hisob noldan
+    this.cupOver = false;
     if (!rest.socket) this.#waitFor(rest);
     rest.socket?.emit('peer:left', { name: player.name, reason, wasRacing });
+    this.broadcastState();
+  }
+
+  /** Mashinani poygalar orasida almashtirish mumkin. */
+  setCar(player, car) {
+    if (this.phase === 'racing') return;
+    player.car = car;
     this.broadcastState();
   }
 
@@ -114,11 +125,14 @@ export class Room {
     const seed = randomInt(2 ** 31);
     this.phase = 'racing';
     this.result = null;
-    this.race = { seed, startAt: Date.now() + this.timing.countdown };
+    this.theme = (this.theme + 1) % THEMES.length;
+    this.race = { seed, theme: this.theme, startAt: Date.now() + this.timing.countdown };
     for (const p of this.players) {
       p.ready = false;
-      p.state = p.finish = null;
+      p.state = p.finish = p.stats = null;
+      if (this.cupOver) p.score = 0;
     }
+    this.cupOver = false;
     // Faqat ikkala holat ham tozalangach yuboramiz: aks holda eski masofa ketib qoladi.
     for (const p of this.players) p.socket.emit('race:start', this.raceInfo(p));
     this.limitTimer = setTimeout(() => this.#endRace(), this.timing.countdown + this.timing.raceLimit).unref();
@@ -127,7 +141,7 @@ export class Room {
   raceInfo(player) {
     const peer = this.peerOf(player);
     return {
-      staked: this.staked, seed: this.race.seed, startAt: this.race.startAt, serverNow: Date.now(),
+      staked: this.staked, theme: this.race.theme, seed: this.race.seed, startAt: this.race.startAt, serverNow: Date.now(),
       you: player.state, finished: player.finish, peer: peer?.state ?? null,
     };
   }
@@ -153,13 +167,23 @@ export class Room {
     return (state?.d ?? 0) + (t - (state?.t ?? 0)) * MAX_SPEED;
   }
 
-  finish(player, ms) {
+  /** Reaksiya: index REACTIONS bo'yicha. */
+  react(player, index) {
+    if (this.phase !== 'racing' || !Number.isInteger(index) || !REACTIONS[index]) return;
+    if (Date.now() - player.reactedAt < REACT_GAP - 100) return;
+    player.reactedAt = Date.now();
+    this.peerOf(player)?.socket?.emit('peer:react', index);
+  }
+
+  finish(player, data) {
+    const ms = data?.ms;
     if (this.phase !== 'racing' || player.finish !== null || !Number.isFinite(ms)) return;
     const { d, t } = player.state ?? { d: 0, t: 0 };
     // Oxirgi ma'lum holatdan eng katta tezlikda ham bundan oldin yetib bo'lmaydi.
     const earliest = (t + (TRACK_LENGTH - Math.min(d, TRACK_LENGTH)) / MAX_SPEED) * 1000;
     const now = this.#elapsed * 1000;
     if (now < earliest - 1500) return;
+    player.stats = cleanStats(data.stats);
     player.finish = Math.round(d < TRACK_LENGTH ? Math.max(ms, earliest) : ms);
     player.finish = Math.max(Math.min(player.finish, now + 1500), (TRACK_LENGTH / MAX_SPEED) * 1000);
 
@@ -175,11 +199,16 @@ export class Room {
     let winner = null;
     if (time(a) !== time(b)) winner = time(a) < time(b) ? a : b;
     if (winner) winner.score++;
+    this.cupOver = winner?.score >= CUP_WINS;
+    if (this.cupOver) winner.cups++;
+    const titles = pickTitles(this.players.map((p) => ({ stats: p.stats, won: p === winner, last: p.title })));
+    this.players.forEach((p, i) => { p.title = titles[i].name; });
     this.#settle(winner);
     this.phase = 'result';
     this.race = null;
     this.result = {
-      winnerId: winner?.id ?? null,
+      winnerId: winner?.id ?? null, cup: this.cupOver,
+      titles: Object.fromEntries(this.players.map((p, i) => [p.id, titles[i]])),
       times: Object.fromEntries(this.players.map((p) => [p.id, p.finish])),
     };
     for (const p of this.players) if (!p.socket) this.#waitFor(p);
@@ -192,10 +221,11 @@ export class Room {
     const stake = this.staked ? this.forfeit : null;
     this.staked = false;
     if (!winner) return stake?.resume();
-    if (stake?.loser === winner) return stake.cancel();
+    const voided = stake?.loser === winner;
+    if (voided && !this.cupOver) return stake.cancel();
     const loser = this.peerOf(winner);
     const gapMs = loser.finish === null ? null : loser.finish - winner.finish;
-    this.forfeit = new Forfeit({ winner, loser, gapMs, deck: this.deck, stake });
+    this.forfeit = new Forfeit({ winner, loser, gapMs, deck: this.deck, stake: voided ? null : stake, cup: this.cupOver, voided });
   }
 
   #stopTimers() {
@@ -214,7 +244,7 @@ export class Room {
       code: this.code, phase: this.phase,
       forfeit: this.phase === 'result' ? this.forfeit?.view() ?? null : null,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, color: p.color, ready: p.ready, score: p.score,
+        id: p.id, name: p.name, color: p.color, car: p.car, ready: p.ready, score: p.score, cups: p.cups,
         connected: Boolean(p.socket),
         waitMs: p.socket ? 0 : Math.max(0, (p.offlineUntil ?? 0) - Date.now()),
       })),

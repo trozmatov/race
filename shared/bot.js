@@ -1,5 +1,3 @@
-import { GREEN } from './constants.js';
-
 /** Kompyuter haydovchi. Har qadamdan oldin chaqiriladi. skill 0..1 */
 export function driveBot(car, skill, rnd = Math.random) {
   if (car.finishTime !== null) return;
@@ -7,7 +5,7 @@ export function driveBot(car, skill, rnd = Math.random) {
   const turn = car.turn;
 
   // GAZ: har uzatmada bir marta qaror qiladi: yashilda bosadimi yoki o'tkazib yuboradimi
-  if (b.gear !== car.gear || turn !== b.turn) b.pressAt = rnd() < skill ? GREEN[0] + 0.03 + rnd() * 0.2 : 2;
+  if (b.gear !== car.gear || turn !== b.turn) b.pressAt = rnd() < skill ? car.green[0] + 0.03 + rnd() * 0.2 : 2;
   b.gear = car.gear;
   if (car.rpm >= b.pressAt) car.press();
 

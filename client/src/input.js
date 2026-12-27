@@ -3,9 +3,10 @@ const $ = (id) => document.getElementById(id);
 /**
  * Boshqaruv: pastki paneldagi tugmalar, yo'lning chap/o'ng yarmi yoki klaviatura
  * (← → burilish, ushlab turilsa drift; ↑ gaz; probel: nitro). Tozalash funksiyasini qaytaradi.
+ * Reaksiyalar: chapdagi tugmalar yoki 1-4 raqamlari.
  * onSteer(-1 | 1) bosilganda, onSteer(0) qo'yib yuborilganda chaqiriladi.
  */
-export function listenControls(surface, { onSteer, onGas, onNitro }) {
+export function listenControls(surface, { onSteer, onGas, onNitro, onReact }) {
   const abort = new AbortController();
   const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal, passive: false });
 
@@ -34,11 +35,13 @@ export function listenControls(surface, { onSteer, onGas, onNitro }) {
   hold($('pad-right'), () => onSteer(1), () => onSteer(0));
   hold($('pad-gas'), onGas);
   hold($('pad-nitro'), onNitro);
+  $('reactions').querySelectorAll('button').forEach((b, i) => hold(b, () => onReact(i)));
 
   const STEER = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
   const GAS = new Set(['ArrowUp', 'KeyW']);
   let steerKey = null;
   listen(window, 'keydown', (e) => {
+    if (/^Digit[1-4]$/.test(e.code) && !e.repeat) onReact(Number(e.code[5]) - 1);
     if (!STEER[e.code] && !GAS.has(e.code) && e.code !== 'Space') return;
     e.preventDefault();
     if (e.repeat) return;

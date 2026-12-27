@@ -29,12 +29,14 @@
         <input id="name" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" placeholder="Masalan: Aziz">
       </label>
 
+      <div class="field">
+        <span>Mashina</span>
+        <div class="picker" id="home-car"></div>
+      </div>
+
       <fieldset class="field">
         <legend>Mashina rangi: <b id="color-name"></b></legend>
-        <div class="garage">
-          <canvas id="car-preview" width="140" height="200" aria-hidden="true"></canvas>
-          <div class="colors" id="colors"></div>
-        </div>
+        <div class="colors" id="colors"></div>
       </fieldset>
 
       <button type="submit" class="btn yellow" id="btn-invite" hidden></button>
@@ -60,6 +62,7 @@
         <button class="btn plain" id="btn-copy">Nusxalash</button>
       </div>
       <div class="players" data-players></div>
+      <div class="picker" id="lobby-car"></div>
       <button class="btn green" id="btn-ready">Tayyorman</button>
       <p class="hint" id="lobby-hint"></p>
       <ul class="tips">
@@ -68,7 +71,7 @@
         <li>Ikkalasi ham tezlik va <b>NITRO</b> beradi. NITROni xohlagan payt bosing.</li>
         <li>Raqib <b>orqasidan</b> yuring: tezlashasiz, nitro to‘ladi.</li>
         <li>«KETDIK!» chiqqan zahoti GAZ bossangiz, <b>zo‘r start</b>.</li>
-        <li>Farq qancha katta bo‘lsa, yutqazganning <b>sharti shuncha og‘ir</b>.</li>
+        <li>Kim avval <b>3 marta yutsa, kubok</b> uniki. Kubokni yutqazganga og‘ir shart!</li>
       </ul>
       <button class="btn plain" data-leave>Xonadan chiqish</button>
     </section>
@@ -82,6 +85,9 @@
         <div class="hud-row" id="hud-me"><canvas data-size="30"></canvas><b class="hud-name"></b><i class="hud-bar"></i><span class="hud-left"></span></div>
         <div class="hud-row" id="hud-peer"><canvas data-size="30"></canvas><b class="hud-name"></b><i class="hud-bar"></i><span class="hud-left"></span></div>
       </div>
+    </div>
+    <div class="reactions" id="reactions" aria-label="Reaksiyalar">
+      <button aria-label="Kulgi">😂</button><button aria-label="Hayrat">😱</button><button aria-label="Xayr">👋</button><button aria-label="Toshbaqa">🐢</button>
     </div>
     <p class="hud-banner" id="hud-banner" role="status" hidden></p>
     <div class="hud-big" id="hud-big" aria-live="assertive"></div>
@@ -99,12 +105,18 @@
     </div>
   </div>
 
+  <!-- FOTO-FINISH -->
+  <div id="screen-replay" hidden>
+    <p id="replay-text" role="status"></p>
+    <small>O‘tkazib yuborish uchun bosing</small>
+  </div>
+
   <!-- NATIJA -->
   <main class="screen" id="screen-result" hidden>
     <section class="panel">
       <h2 id="result-title"></h2>
       <div class="players" id="result-times"></div>
-      <div class="score" id="result-score"><span>Umumiy hisob</span><strong></strong></div>
+      <div class="score" id="result-score"><span></span><strong></strong></div>
       <div class="forfeit" id="forfeit" hidden>
         <p class="ff-rule" id="ff-rule"></p>
         <div class="task" id="ff-task"><span id="ff-label"></span><p id="ff-task-text"></p></div>
@@ -122,9 +134,13 @@
         <div class="ff-actions" id="ff-actions"></div>
       </div>
       <p class="notice" id="result-notice" role="status" hidden></p>
+      <div class="picker" id="result-car"></div>
       <button class="btn green" id="btn-again">Yana bir bor</button>
       <p class="hint" id="result-hint"></p>
-      <button class="btn plain" data-leave>Chiqish</button>
+      <div class="pair">
+        <button class="btn plain" id="btn-picture">Rasmini ulashish</button>
+        <button class="btn plain" data-leave>Chiqish</button>
+      </div>
     </section>
   </main>
 

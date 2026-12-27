@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
+import { CARS } from '../shared/cars.js';
 import { CAR_COLORS, NAME_MAX } from '../shared/constants.js';
 import { DEFAULT_TIMING, Room } from './room.js';
 
@@ -19,12 +20,14 @@ export const ERRORS = {
   expired: 'Qayta ulanish vaqti tugadi yoki xona yopilgan.',
 };
 
+const carId = (id) => CARS.find((c) => c.id === id)?.id;
+
 function readProfile(data) {
   const name = String(data?.name ?? '').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim();
   const short = [...name].slice(0, NAME_MAX).join('');
   if (!short) return { error: ERRORS.name };
   if (!CAR_COLORS.some((c) => c.id === data.color)) return { error: ERRORS.color };
-  return { profile: { name: short, color: data.color } };
+  return { profile: { name: short, color: data.color, car: carId(data.car) ?? CARS[0].id } };
 }
 
 /** Server ilovasi. Sinovlarda vaqtlarni qisqartirish uchun timing beriladi. */
@@ -117,11 +120,13 @@ export function createApp({ timing } = {}) {
     });
 
     on('room:leave', leave);
+    on('car', (id) => { if (active() && carId(id)) room.setCar(player, id); });
     on('ready', (value) => { if (active()) room.setReady(player, value === true); });
     on('forfeit', (data) => { if (active()) room.act(player, data); });
     on('state', (s) => { if (active()) room.updateState(player, s); });
-    on('finish', (ms) => {
-      if (active()) room.finish(player, ms);
+    on('react', (index) => { if (active()) room.react(player, index); });
+    on('finish', (data) => { // { ms, stats }
+      if (active()) room.finish(player, data);
       return { ok: true };
     });
     socket.on('disconnect', () => { if (active()) room.disconnect(player); });

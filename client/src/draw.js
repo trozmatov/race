@@ -1,9 +1,11 @@
 // Barcha rasmlar kod bilan chiziladi. Tez ishlashi uchun har biri bir marta
 // yashirin canvas'ga (sprite) chizilib, keyin qayta ishlatiladi.
 
+import { SHAPES } from './cars.js';
+
 const cache = new Map();
 
-function sprite(key, w, h, paint) {
+export function sprite(key, w, h, paint) {
   const id = `${key}|${Math.round(w)}|${Math.round(h)}`;
   let c = cache.get(id);
   if (!c) {
@@ -28,63 +30,11 @@ function box(g, x, y, w, h, r, fill) {
 
 /** Mashina, yuqoridan ko'rinish. Atrofida nur uchun joy qoldirilgan (CAR_PAD). */
 export const CAR_PAD = 1.4;
-export function carSprite(color, len) {
+export function carSprite(color, len, model = 'sport') {
   const size = len * CAR_PAD;
-  return sprite(`car${color}`, size, size, (g) => {
+  return sprite(`car${model}${color}`, size, size, (g) => {
     g.translate(size / 2, size / 2);
-    const l = len, w = len * 0.54;
-    const X = -w / 2, Y = -l / 2;
-    // g'ildiraklar
-    for (const [x, y] of [[X - w * 0.03, Y + l * 0.13], [-X - w * 0.17, Y + l * 0.13], [X - w * 0.03, Y + l * 0.67], [-X - w * 0.17, Y + l * 0.67]]) {
-      box(g, x, y, w * 0.2, l * 0.2, w * 0.06, '#05070d');
-    }
-    // kuzov
-    g.shadowColor = color;
-    g.shadowBlur = len * 0.16;
-    g.beginPath();
-    g.moveTo(X + w * 0.22, Y);
-    g.quadraticCurveTo(0, Y - l * 0.03, -X - w * 0.22, Y);
-    g.quadraticCurveTo(-X, Y + l * 0.05, -X - w * 0.02, Y + l * 0.22);
-    g.lineTo(-X - w * 0.07, Y + l * 0.5);
-    g.lineTo(-X, Y + l * 0.72);
-    g.quadraticCurveTo(-X, Y + l * 0.97, -X - w * 0.16, Y + l * 0.97);
-    g.lineTo(X + w * 0.16, Y + l * 0.97);
-    g.quadraticCurveTo(X, Y + l * 0.97, X, Y + l * 0.72);
-    g.lineTo(X + w * 0.07, Y + l * 0.5);
-    g.lineTo(X + w * 0.02, Y + l * 0.22);
-    g.quadraticCurveTo(X, Y + l * 0.05, X + w * 0.22, Y);
-    g.fillStyle = color;
-    g.fill();
-    g.shadowBlur = 0;
-    // yon soya
-    const shade = g.createLinearGradient(X, 0, -X, 0);
-    shade.addColorStop(0, 'rgba(0,0,0,.38)');
-    shade.addColorStop(0.3, 'rgba(255,255,255,.14)');
-    shade.addColorStop(0.7, 'rgba(255,255,255,.06)');
-    shade.addColorStop(1, 'rgba(0,0,0,.42)');
-    g.fillStyle = shade;
-    g.fill();
-    // sport chiziqlari
-    g.fillStyle = 'rgba(7,11,22,.8)';
-    g.fillRect(-w * 0.13, Y + l * 0.01, w * 0.09, l * 0.94);
-    g.fillRect(w * 0.04, Y + l * 0.01, w * 0.09, l * 0.94);
-    // oynalar
-    g.fillStyle = '#0a1326';
-    g.beginPath();
-    g.moveTo(X + w * 0.2, Y + l * 0.36);
-    g.quadraticCurveTo(0, Y + l * 0.26, -X - w * 0.2, Y + l * 0.36);
-    g.lineTo(-X - w * 0.24, Y + l * 0.47);
-    g.lineTo(X + w * 0.24, Y + l * 0.47);
-    g.fill();
-    box(g, X + w * 0.24, Y + l * 0.68, w * 0.52, l * 0.07, w * 0.05, '#0a1326');
-    g.fillStyle = 'rgba(190,225,255,.5)';
-    g.fillRect(X + w * 0.28, Y + l * 0.37, w * 0.12, l * 0.06);
-    // faralar va orqa qanot
-    box(g, X + w * 0.09, Y + l * 0.035, w * 0.2, l * 0.045, w * 0.04, '#fffbe0');
-    box(g, -X - w * 0.29, Y + l * 0.035, w * 0.2, l * 0.045, w * 0.04, '#fffbe0');
-    box(g, X - w * 0.04, Y + l * 0.88, w * 1.08, l * 0.08, w * 0.04, '#0b1122');
-    box(g, X + w * 0.04, Y + l * 0.965, w * 0.24, l * 0.03, 2, '#ff3f4a');
-    box(g, -X - w * 0.28, Y + l * 0.965, w * 0.24, l * 0.03, 2, '#ff3f4a');
+    (SHAPES[model] ?? SHAPES.sport)(g, color, len);
   });
 }
 

@@ -1,8 +1,9 @@
 import {
-  DRAFT_RANGE, DRAFT_SPEED, DRIFT_KICK, DRIFT_MIN, DRIFT_NITRO, DRIFT_TIME, GEARS, GREEN, LANE_CHANGE_TIME, LANES,
+  DRAFT_RANGE, DRAFT_SPEED, DRIFT_KICK, DRIFT_MIN, DRIFT_NITRO, DRIFT_TIME, GEARS, LANE_CHANGE_TIME, LANES,
   MAX_SPEED, NITRO_DRAFT_FILL, NITRO_PICKUP, NITRO_SHOTS, NITRO_SHOT_TIME, NITRO_SPEED, NITRO_START, REDLINE_WAIT,
   SHIFT_KICK, SHIFT_NITRO, TRACK_LENGTH, TURN_BONUS, TURN_GEAR, TURN_SPEED,
 } from './constants.js';
+import { carById, greenOf } from './cars.js';
 import { turnAt } from './track.js';
 
 // Fizika qat'iy qadam bilan hisoblanadi: natija telefon tezligiga bog'liq emas.
@@ -15,7 +16,9 @@ const TOP = GEARS.length - 1;
  * burilishda esa burilish tomonidagi tugma ushlab turiladi (drift). Xatoga jazo yo'q, faqat mukofot kamayadi.
  */
 export class Car {
-  constructor(track) {
+  constructor(track, modelId = 'sport') {
+    this.model = carById(modelId);
+    this.green = greenOf(this.model);
     this.track = track;
     this.steps = 0;
     this.d = 0; // bosib o'tilgan masofa
@@ -38,6 +41,8 @@ export class Car {
     this.finishTime = null; // soniya
     this.taken = new Set();
     this.next = 0;
+    // Unvonlar uchun (shared/titles.js)
+    this.stats = { clean: 0, early: 0, late: 0, turns: 0, drift: 0, shots: 0, pickups: 0, draft: 0 };
   }
 
   get t() {
@@ -60,17 +65,26 @@ export class Car {
   /** GAZ bosildi. Qaytadi: 'shift' (toza) | 'early' | null (hozir uzatma almashmaydi) */
   press() {
     if (this.finishTime !== null || this.turn || this.gear === TOP || this.missed) return null;
-    if (this.rpm > GREEN[1]) {
+    if (this.rpm > this.green[1]) {
       this.#shift();
+      this.stats.late++;
       return 'late';
     }
-    if (this.rpm < GREEN[0]) {
+    if (this.rpm < this.green[0]) {
       this.missed = true; // tez-tez bosib yashilni "ovlab" bo'lmaydi
+      this.stats.early++;
       return 'early';
     }
     this.#shift();
     this.#boost(SHIFT_KICK, SHIFT_NITRO);
+    this.stats.clean++;
     return 'shift';
+  }
+
+  /** Marradagi yakuniy statistika. */
+  summary() {
+    const { turns, drift } = this.stats;
+    return { ...this.stats, drift: turns ? drift / turns : 0, tank: this.tank };
   }
 
   steer(dir) {
@@ -85,7 +99,8 @@ export class Car {
   shoot() {
     if (this.finishTime !== null || !this.canShoot) return false;
     this.tank = Math.max(0, this.tank - 1 / NITRO_SHOTS);
-    this.shot += NITRO_SHOT_TIME;
+    this.shot += NITRO_SHOT_TIME * this.model.shot;
+    this.stats.shots++;
     return true;
   }
 
@@ -130,7 +145,7 @@ export class Car {
     this.shot = Math.max(0, this.shot - STEP);
     const turn = turnAt(this.track, this.d);
     if (turn !== this.turn) {
-      if (this.drift) this.#endDrift(onEvent);
+      if (this.turn) this.#endDrift(onEvent);
       this.turn = turn;
       this.gear = Math.min(this.gear, TURN_GEAR);
       this.rpm = this.redFor = 0;
@@ -139,8 +154,9 @@ export class Car {
     if (!turn) this.#engine(onEvent);
     else if (this.sliding) this.drift = Math.min(DRIFT_TIME, this.drift + STEP);
 
-    let target = this.#cruise(turn);
+    let target = this.#cruise(turn) * this.model.top;
     let rate = target > this.v ? 2.6 : 1.3;
+    if (this.gear < 2) rate *= this.model.start;
     if (this.burning) {
       target = NITRO_SPEED;
       rate = 5;
@@ -148,8 +164,9 @@ export class Car {
     if (turn) target *= 1 + turn.side * (this.lanePos - 1) * TURN_BONUS;
     this.drafting = this.isBehind(peer);
     if (this.drafting) {
-      target += DRAFT_SPEED;
-      this.#fill(NITRO_DRAFT_FILL * STEP);
+      target += DRAFT_SPEED * this.model.draft;
+      this.stats.draft += STEP;
+      this.#fill(NITRO_DRAFT_FILL * this.model.draft * STEP);
     }
     this.v = Math.min(MAX_SPEED, this.v + (target - this.v) * rate * STEP);
 
@@ -171,7 +188,7 @@ export class Car {
   #cruise(turn) {
     if (turn) return Math.min(TURN_SPEED, GEARS[this.gear][0] + 2);
     const low = this.gear ? GEARS[this.gear - 1][0] : 16;
-    return low + (GEARS[this.gear][0] - low) * (this.gear === TOP ? 1 : Math.min(1, this.rpm / GREEN[0]));
+    return low + (GEARS[this.gear][0] - low) * (this.gear === TOP ? 1 : Math.min(1, this.rpm / this.green[0]));
   }
 
   #engine(onEvent) {
@@ -184,6 +201,7 @@ export class Car {
     this.redFor += STEP;
     if (this.redFor < REDLINE_WAIT) return;
     this.#shift();
+    this.stats.late++;
     onEvent('late');
   }
 
@@ -197,8 +215,10 @@ export class Car {
   #endDrift(onEvent) {
     const power = this.drift / DRIFT_TIME;
     this.drift = 0;
+    this.stats.turns++;
+    this.stats.drift += power;
     if (power < DRIFT_MIN) return;
-    this.#boost(DRIFT_KICK * power, DRIFT_NITRO * power);
+    this.#boost(DRIFT_KICK * this.model.drift * power, DRIFT_NITRO * this.model.drift * power);
     onEvent(power > 0.99 ? 'drift' : 'weak');
   }
 
@@ -219,6 +239,7 @@ export class Car {
     if (Math.abs(item.lane - this.lanePos) > PICK.lane) return;
     this.taken.add(item.id);
     this.#fill(NITRO_PICKUP);
+    this.stats.pickups++;
     onEvent('pickup', item);
   }
 }

@@ -52,5 +52,11 @@ const CONTRAST = {
 };
 export const freeColor = (wanted, taken) => (wanted === taken ? CONTRAST[wanted] : wanted);
 
+export const CUP_WINS = 3; // kubok uchun g'alabalar soni
+export const PHOTO_FINISH_MS = 400; // farq shundan kam bo'lsa, marra sekin ko'rsatiladi
+export const REACTIONS = ['😂', '😱', '👋', '🐢'];
+export const REACT_GAP = 600; // ms: reaksiyalar orasidagi eng kam vaqt
+export const THEMES = ['shahar', 'chol', 'qor', 'samarqand']; // yo'l manzaralari, navbat bilan
+
 export const NAME_MAX = 14;
 export const TASK_MAX = 100; // g'olib o'zi yozadigan shart uzunligi

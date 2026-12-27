@@ -14,11 +14,13 @@ const CUSTOM_SEC = 60;
  *   done   tugadi (outcome: done | forgiven | cancelled)
  */
 export class Forfeit {
-  constructor({ winner, loser, gapMs, deck, stake }) {
+  constructor({ winner, loser, gapMs, deck, stake, cup = false, voided = false }) {
     this.winner = winner;
     this.loser = loser;
     this.deck = deck;
-    this.level = levelOf(gapMs);
+    this.cup = cup; // kubok sharti: undan tavakkal qilib qutulib bo'lmaydi
+    this.voided = voided; // tavakkal o'zini oqladi: eski shart bekor bo'lgan
+    this.level = levelOf(gapMs, cup);
     this.cards = deck.deal(this.level);
     this.tasks = stake ? [...stake.tasks] : []; // oldingi poygadan qolgan shartlar
     this.gambles = stake?.gambles ?? 0;
@@ -35,7 +37,7 @@ export class Forfeit {
   }
 
   get canGamble() {
-    return this.stage === 'offer' && this.at === 0 && this.redos === 0 && !this.refused && this.gambles < MAX_GAMBLES;
+    return !this.cup && this.stage === 'offer' && this.at === 0 && this.redos === 0 && !this.refused && this.gambles < MAX_GAMBLES;
   }
 
   /** Tavakkal poygasida sobiq yutqazgan yutdi. */
@@ -82,6 +84,7 @@ export class Forfeit {
   view() {
     return {
       winnerId: this.winner.id, loserId: this.loser.id, level: this.level, stage: this.stage,
+      cup: this.cup, voided: this.voided,
       tasks: this.tasks, at: this.at, writing: this.writing, endAt: this.endAt, outcome: this.outcome,
       canGamble: this.canGamble, refused: Boolean(this.refused), redo: this.redos > 0, canRedo: this.redos < MAX_REDOS,
     };

@@ -4,11 +4,11 @@ import { sound } from './audio.js';
 import { serverNow, socket } from './net.js';
 
 const $ = (id) => document.getElementById(id);
-const LEVELS = { yengil: 'Yengil shart', orta: 'O‘rtacha shart', ogir: 'Og‘ir shart', maxsus: 'Maxsus shart' };
+const LEVELS = { yengil: 'Yengil shart', orta: 'O‘rtacha shart', ogir: 'Kubok sharti', maxsus: 'Maxsus shart' };
 const RULES = {
   yengil: 'Farq 1 soniyadan kam: yengil shart',
-  orta: 'Farq 1–4 soniya: o‘rtacha shart',
-  ogir: 'Farq katta: og‘ir shart',
+  orta: 'Farq 1 soniyadan ko‘p: o‘rtacha shart',
+  ogir: '🏆 Kubok sharti: eng og‘iri!',
 };
 const send = (action, extra) => { if (socket.connected) socket.emit('forfeit', { do: action, ...extra }); };
 
@@ -53,7 +53,7 @@ export function paintForfeit(f, players, myId) {
   const task = f.tasks[Math.min(f.at, f.tasks.length - 1)];
   const picking = f.stage === 'pick';
   const count = f.tasks.length;
-  $('ff-rule').textContent = picking ? RULES[f.level] : '';
+  $('ff-rule').textContent = picking ? RULES[f.level] + (f.voided ? ' Eski shart bekor.' : '') : '';
   $('ff-rule').hidden = !picking;
   $('ff-cards').hidden = !picking || composing;
   $('ff-cards').querySelectorAll('button').forEach((b) => { b.disabled = !iWon; });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack, makeRandom } from '../shared/track.js';
 import { Car } from '../shared/car.js';
+import { CARS } from '../shared/cars.js';
 import { driveBot } from '../shared/bot.js';
 import { GEARS, GREEN, NITRO_START, TRACK_LENGTH } from '../shared/constants.js';
 
@@ -114,4 +115,37 @@ test('sahifa yangilansa, tezlikka mos uzatmadan davom etadi', () => {
   const car = new Car(EMPTY);
   car.restore({ t: 20, d: 800, l: 2, v: 45, n: 0.5 });
   assert.deepEqual([car.gear, car.lane, Math.round(car.t)], [2, 2, 20]);
+});
+
+test('mashinalar teng: hech biri doim yutmaydi', (t) => {
+  const wins = Object.fromEntries(CARS.map((c) => [c.id, 0]));
+  const times = Object.fromEntries(CARS.map((c) => [c.id, 0]));
+  const N = 60;
+  for (let seed = 0; seed < N; seed++) {
+    for (const one of CARS) {
+      for (const two of CARS) {
+        if (one === two) continue;
+        const track = buildTrack(seed);
+        const rnd = makeRandom(seed * 991 + CARS.indexOf(one) * 31 + CARS.indexOf(two));
+        const a = new Car(track, one.id);
+        const b = new Car(track, two.id);
+        while (a.finishTime === null || b.finishTime === null) {
+          driveBot(a, 0.8, rnd);
+          driveBot(b, 0.8, rnd);
+          const before = { d: a.d, lanePos: a.lanePos };
+          a.step(() => {}, b);
+          b.step(() => {}, before);
+        }
+        wins[a.finishTime < b.finishTime ? one.id : two.id]++;
+        times[one.id] += a.finishTime;
+        times[two.id] += b.finishTime;
+      }
+    }
+  }
+  const races = N * 8;
+  const list = CARS.map(({ id }) => ({ id, share: wins[id] / races, time: times[id] / races }));
+  t.diagnostic(list.map((c) => `${c.id} ${c.time.toFixed(1)}s ${Math.round(c.share * 100)}%`).join(', '));
+  for (const c of list) assert.ok(c.share > 0.38 && c.share < 0.62, `${c.id}: ${c.share}`);
+  const all = list.map((c) => c.time);
+  assert.ok(Math.max(...all) - Math.min(...all) < 0.7);
 });

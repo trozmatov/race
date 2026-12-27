@@ -1,4 +1,4 @@
-// Shartlar uch og'irlikda. Har biri: [matn, soniya]. 0 soniya = taymersiz, "va'da" sharti.
+// Shartlar: yengil va orta oddiy poygadan keyin, ogir faqat kubokni yutqazganga. Har biri: [matn, soniya]. 0 soniya = taymersiz, "va'da" sharti.
 // {y} = yutqazgan ismi, {g} = g'olib ismi.
 // Ismga faqat o'zgarmas qo'shimchalar (-ning, -ni) yoki ko'makchilar (uchun, bilan) qo'shing:
 // "-ga" qo'shimchasi ismga qarab -ka/-qa bo'lib ketadi.
@@ -34,6 +34,8 @@ const RAW = {
   ],
   ogir: [
     ['{y}, bugungi idishlar senda!', 0],
+    ['{y}, bir kun davomida telefoningda {g}ning rasmi tursin!', 0],
+    ['{y}, {g}ni maqtab, uch gaplik xabar yoz va yubor!', 120],
     ['{y}, ertaga nonushta tayyorlash senda!', 0],
     ['{y}, {g} uchun shirinlik senda!', 0],
     ['{y}, bugun kechgacha {g}ni «Chempion» deb chaqir!', 0],
@@ -52,10 +54,10 @@ export const TASKS = Object.fromEntries(Object.entries(RAW).map(([level, list]) 
   level, list.map(([text, sec]) => ({ text, sec, level })),
 ]));
 
-/** Shart og'irligi farqqa bog'liq: null = yutqazgan marraga yetmagan. */
-export function levelOf(gapMs) {
-  if (gapMs === null || gapMs > 4000) return 'ogir';
-  return gapMs < 1000 ? 'yengil' : 'orta';
+/** Kubok yutqazilsa og'ir, aks holda farqqa qarab. gapMs null = yutqazgan marraga yetmagan. */
+export function levelOf(gapMs, cup = false) {
+  if (cup) return 'ogir';
+  return gapMs !== null && gapMs < 1000 ? 'yengil' : 'orta';
 }
 
 /** Uchta karta tarqatadi. use() qilingan shart, hammasi chiqib bo'lmaguncha qaytmaydi. */

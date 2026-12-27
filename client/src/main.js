@@ -1,6 +1,8 @@
 import '@fontsource/russo-one/latin.css';
 import './style.css';
-import { COUNTDOWN_MS } from '../../shared/constants.js';
+import { CARS } from '../../shared/cars.js';
+import { COUNTDOWN_MS, PHOTO_FINISH_MS, THEMES } from '../../shared/constants.js';
+import { pickTitles } from '../../shared/titles.js';
 import { isMuted, sound, toggleMute, unlockAudio } from './audio.js';
 import { freezeForfeit, initForfeit } from './forfeit.js';
 import { hud } from './hud.js';
@@ -8,13 +10,16 @@ import { lockPage } from './input.js';
 import { request, serverNow, session, socket, syncClock } from './net.js';
 import { Race } from './race.js';
 import { Renderer } from './render.js';
+import { Replay } from './replay.js';
+import { resultImage, shareImage } from './share.js';
 import {
-  $, checkProfile, colorName, hexOf, initHome, notice, paintLobby, paintMute, paintResult, paintSoloResult,
-  profile, setInvite, show,
+  $, checkProfile, colorName, hexOf, initHome, initPickers, notice, paintLobby, paintMute, paintResult, paintSoloResult,
+  paintPicker, picture, profile, setInvite, show,
 } from './ui.js';
 
 const renderer = new Renderer($('game'));
 let race = null; // hozirgi Race
+let replay = null; // foto-finish
 let room = null; // serverdan kelgan xona holati
 let result = null;
 let myId = null;
@@ -27,7 +32,8 @@ let idleD = 300;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (race) race.frame(dt);
+  if (replay) replay.frame(dt);
+  else if (race) race.frame(dt);
   else {
     if (!renderer.effects.calm) idleD += dt * 9;
     renderer.draw({ d: idleD, now: now / 1000, dt });
@@ -38,41 +44,70 @@ function loop(now) {
 // --- Poyga ---
 
 function toRacer(p) {
-  return { name: p.name, color: hexOf(p.color) };
+  return { name: p.name, color: hexOf(p.color), model: p.car };
 }
 
 function endRace() {
   race?.destroy();
-  race = null;
+  race = replay = null;
+}
+
+/** Farq juda kichik bo'lsa, avval foto-finish, keyin natija. times: [meniki, sherikniki] */
+function finale(times, reveal) {
+  const last = race;
+  const close = last && times.every((t) => t !== null) && Math.abs(times[0] - times[1]) <= PHOTO_FINISH_MS;
+  if (!close || document.hidden) {
+    endRace();
+    return reveal();
+  }
+  const [mine, theirs] = last.finishLanes();
+  endRace();
+  replay = new Replay({
+    renderer, track: last.track, theme: last.theme, onEnd: () => {
+      replay = null;
+      reveal();
+    },
+    cars: [{ ...last.me, name: 'Siz', lanePos: mine, ms: times[0] }, { ...last.peer, lanePos: theirs, ms: times[1] }],
+  });
+  show('replay');
 }
 
 /** Kompyuter raqib: mahorati sizning oxirgi natijangizga moslashadi. */
 let botSkill = 0.55;
+let soloTheme = Math.floor(Math.random() * THEMES.length);
+let soloTitles = [];
 function startSolo() {
   solo = true;
   endRace();
   show('race');
   const rival = {
     id: 'bot', name: 'Robot', color: profile.color === 'yashil' ? 'olov' : 'yashil',
+    car: CARS[Math.floor(Math.random() * CARS.length)].id,
   };
   race = new Race({
     renderer, hud, seed: Math.floor(Math.random() * 2 ** 31), startAt: Date.now() + COUNTDOWN_MS,
+    theme: THEMES[soloTheme = (soloTheme + 1) % THEMES.length],
     clock: () => Date.now(), me: toRacer(profile), peer: toRacer(rival), bot: botSkill,
-    onFinish: (ms) => {
+    onFinish: (ms, stats) => {
       const current = race;
       setTimeout(() => {
         if (race !== current) return;
         const botMs = current.botTime();
         const won = ms <= botMs;
         botSkill = Math.max(0.3, Math.min(1, botSkill + (won ? 0.12 : -0.08)));
-        endRace();
-        paintSoloResult(profile, ms, rival, botMs);
-        show('result');
-        renderer.effects.clear();
-        if (won) {
-          renderer.effects.confetti(renderer.w, renderer.h);
-          sound.win();
-        } else sound.lose();
+        const titles = pickTitles([
+          { stats, won, last: soloTitles[0]?.name }, { stats: current.botStats(), won: !won, last: soloTitles[1]?.name },
+        ]);
+        soloTitles = titles;
+        finale([ms, botMs], () => {
+          paintSoloResult(profile, ms, rival, botMs, titles);
+          show('result');
+          renderer.effects.clear();
+          if (won) {
+            renderer.effects.confetti(renderer.w, renderer.h);
+            sound.win();
+          } else sound.lose();
+        });
       }, 1500);
     },
   });
@@ -88,11 +123,12 @@ function startOnline(info) {
   if (!me || !peer) return;
   show('race');
   race = new Race({
-    renderer, hud, seed: info.seed, startAt: info.startAt, clock: serverNow,
+    renderer, hud, seed: info.seed, theme: THEMES[info.theme], startAt: info.startAt, clock: serverNow,
     me: toRacer(me), peer: toRacer(peer), resume: info.you,
     onState: (s) => { if (socket.connected) socket.volatile.emit('state', s); },
-    onFinish: (ms) => {
-      unsentFinish = ms;
+    onReact: (i) => socket.volatile.emit('react', i),
+    onFinish: (ms, stats) => {
+      unsentFinish = { ms, stats };
       sendFinish();
       paintBanner();
     },
@@ -194,8 +230,17 @@ async function rejoin() {
 }
 
 function showResult(data, loud = true) {
+  const peer = room.players.find((p) => p.id !== myId);
+  if (loud && peer) finale([data.times[myId], data.times[peer.id]], () => revealResult(data, true));
+  else {
+    endRace();
+    revealResult(data, false);
+  }
+}
+
+function revealResult(data, loud) {
+  if (!room) return;
   result = data;
-  endRace();
   paintBanner();
   paintResult(room, result, myId);
   show('result');
@@ -216,11 +261,14 @@ socket.on('room:state', (state) => { if (myId) applyState(state); });
 socket.on('race:start', (info) => startOnline(info));
 socket.on('race:result', (data) => showResult(data));
 socket.on('peer:state', (s) => race?.motion.push(s));
+socket.on('peer:react', (i) => race?.showReaction('peer', i));
 socket.on('peer:finish', () => { if (race?.car.finishTime === null) hud.toast(`${race.peer.name} marraga yetdi!`); });
 socket.on('peer:left', ({ name, reason, wasRacing }) => {
   const text = (reason === 'left' ? `${name} xonadan chiqdi.` : `${name} qayta ulanmadi.`)
     + (wasRacing ? ' Poyga to‘xtatildi.' : '');
   notice('lobby-notice', text);
+  replay?.finish(); // natija ochilib ulgursin
+  $('result-car').hidden = true;
   if (result) { // shartni o'qib ulgursin: natija ekranida qoldiramiz
     result = null;
     freezeForfeit();
@@ -309,6 +357,20 @@ $('btn-quit').onclick = () => {
   hud.toast('Chiqish uchun yana bir marta bosing');
 };
 
+$('screen-replay').onclick = () => replay?.finish();
+
+$('btn-picture').onclick = async (e) => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  const label = button.textContent;
+  const outcome = await shareImage(await resultImage(picture)).catch(() => 'failed');
+  button.textContent = { saved: 'Rasm saqlandi', failed: 'Rasm chiqmadi' }[outcome] ?? label;
+  setTimeout(() => {
+    button.textContent = 'Rasmini ulashish';
+    button.disabled = false;
+  }, 1500);
+};
+
 const inviteUrl = () => `${location.origin}${location.pathname}?xona=${room.code}`;
 $('btn-share').onclick = async () => {
   if (!navigator.share) return copyInvite();
@@ -338,7 +400,7 @@ async function copyInvite() {
 
 $('btn-mute').onclick = () => paintMute(toggleMute());
 for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, unlockAudio);
-document.addEventListener('click', (e) => { if (e.target.closest('.btn, .swatch')) sound.click(); });
+document.addEventListener('click', (e) => { if (e.target.closest('.btn, .swatch, .picker button')) sound.click(); });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && socket.connected) syncClock(3);
 });
@@ -347,6 +409,10 @@ document.addEventListener('visibilitychange', () => {
 
 lockPage();
 initHome();
+initPickers((id) => {
+  if (room && !solo) socket.emit('car', id);
+  else paintPicker($('result-car'), id, hexOf(profile.color));
+});
 initForfeit();
 paintMute(isMuted());
 const inviteCode = new URLSearchParams(location.search).get('xona');

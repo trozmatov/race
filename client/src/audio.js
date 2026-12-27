@@ -83,6 +83,11 @@ export const sound = {
   },
   weak: () => tone(330, 0.1, { type: 'triangle', to: 260, vol: 0.14 }),
   early: () => tone(220, 0.09, { type: 'triangle', to: 170, vol: 0.16 }),
+  react: () => tone(620, 0.12, { type: 'sine', to: 980, vol: 0.2 }),
+  photo() {
+    noise(0.09, { freq: 5000, vol: 0.3, type: 'highpass' });
+    tone(1200, 0.5, { type: 'triangle', at: 0.08, to: 300, vol: 0.16 });
+  },
   finish: () => [660, 880].forEach((f, i) => tone(f, 0.18, { at: i * 0.12 })),
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.6 : 0.16, { at: i * 0.13, vol: 0.18 })),
   lose: () => [392, 370, 349, 294].forEach((f, i) => tone(f, i === 3 ? 0.6 : 0.2, { type: 'triangle', at: i * 0.2, vol: 0.26 })),

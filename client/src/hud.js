@@ -46,6 +46,10 @@ export const hud = {
     meter.classList.toggle('green', Boolean(gauge.green));
     meter.classList.toggle('red', Boolean(gauge.red));
     meter.style.setProperty('--v', Math.min(1, gauge.value).toFixed(3));
+    if (gauge.zone) {
+      meter.style.setProperty('--a', `${gauge.zone[0] * 100}%`);
+      meter.style.setProperty('--b', `${gauge.zone[1] * 100}%`);
+    }
     if (performance.now() > this.flashUntil) {
       meter.classList.remove('good', 'bad');
       setText($('meter-text'), gauge.hint ?? '');

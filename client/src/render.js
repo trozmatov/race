@@ -1,5 +1,6 @@
 import { LANES, TRACK_LENGTH } from '../../shared/constants.js';
 import { centerAt } from '../../shared/track.js';
+import { drawItem, drawSnow, STYLES } from './scenery.js';
 import { CAR_PAD, carSprite, nitroSprite } from './draw.js';
 import { Effects } from './effects.js';
 
@@ -60,23 +61,28 @@ export class Renderer {
   }
 
   /**
-   * scene: { d, now, dt, track?, taken?, me?, peer? }
-   * me/peer: { d, lanePos, tilt, color, nitro, draft, name }
+   * scene: { d, now, dt, track?, theme?, taken?, me?, peer?, peerAlpha?, close?, flash? }
+   * me/peer: { d, lanePos, tilt, color, model, nitro, draft, name, emoji }; close: yaqinlashtirish (foto-finish)
    */
   draw(scene) {
     const { g, w, h, effects } = this;
     const { dt, now } = scene;
     this.camera = scene.d;
     this.track = scene.track;
+    this.style = STYLES[scene.theme] ?? STYLES.shahar;
     this.cameraX = this.track ? centerAt(this.track, scene.d) : 0;
     // Nitroda kamera biroz uzoqlashadi: tezlik hissi.
     const zoom = effects.calm ? 0 : scene.me?.nitro ? 1 : 0;
     this.zoom += (zoom - this.zoom) * Math.min(1, dt * 5);
 
     g.save();
-    g.fillStyle = '#070b16';
+    g.fillStyle = this.style.bg;
     g.fillRect(0, 0, w, h);
-    if (this.zoom > 0.01) {
+    if (scene.close) {
+      g.translate(w / 2, h * CAR_Y);
+      g.scale(scene.close, scene.close);
+      g.translate(-w / 2, -h * CAR_Y);
+    } else if (this.zoom > 0.01) {
       const k = 1 - this.zoom * 0.07;
       const cy = h * CAR_Y;
       g.translate(w / 2 + Math.sin(now * 60) * this.zoom * 1.5, cy);
@@ -91,12 +97,17 @@ export class Renderer {
       this.#chevrons(now);
       this.#items(scene.track.items, scene.taken, now);
     }
-    if (scene.peer) this.#car(scene.peer, 0.46, now);
+    if (scene.peer) this.#car(scene.peer, scene.peerAlpha ?? 0.46, now);
     if (scene.me) this.#car(scene.me, 1, now);
     effects.draw(g, dt);
     if (scene.me?.nitro) this.#speedLines(now);
-    if (scene.peer) this.#peerArrow(scene.peer);
+    if (scene.peer && !scene.close) this.#peerArrow(scene.peer);
     g.restore();
+    if (this.style.snow && !effects.calm) drawSnow(g, w, h, now);
+    if (scene.flash) {
+      g.fillStyle = `rgba(255,255,255,${scene.flash})`;
+      g.fillRect(0, 0, w, h);
+    }
   }
 
   #roadside() {
@@ -110,7 +121,14 @@ export class Renderer {
         const y = this.yOf(i * gap + r * 8);
         const edge = side < 0 ? this.roadX : this.roadX + this.roadW;
         const size = this.ppm * (4 + r * 6);
-        const x = edge + side * (this.ppm * 3 + size / 2 + r * this.ppm * 26) + this.bend(i * gap);
+        // Tor ekranda manzara yo'l chetiga yaqin turadi, aks holda ko'rinmay qoladi.
+        const spread = Math.min(this.ppm * 26, Math.max(0, this.roadX - size * 0.6));
+        const x = edge + side * (this.ppm * 2 + size / 2 + hash(i * 3 + side) * spread) + this.bend(i * gap);
+        if (this.style.items) {
+          g.globalAlpha = 0.85;
+          drawItem(g, this.style, r, x, y, size);
+          continue;
+        }
         g.globalAlpha = 0.55;
         g.lineWidth = 2;
         g.strokeStyle = ['#1c6fb0', '#1c8f5c', '#8a7a26'][Math.floor(r * 97) % 3];
@@ -151,8 +169,8 @@ export class Renderer {
       g.fill();
     };
     for (let i = first; i < last; i++) {
-      strip(i, roadX, roadX + roadW, '#141b2e');
-      const color = i % 2 ? '#22b8ff' : '#dfeaff';
+      strip(i, roadX, roadX + roadW, this.style.road);
+      const color = this.style.curb[i & 1];
       strip(i, roadX - cw, roadX, color);
       strip(i, roadX + roadW, roadX + roadW + cw, color);
       if (i % 2) continue;
@@ -266,9 +284,10 @@ export class Renderer {
       }
     }
     const s = carLen * CAR_PAD;
-    g.drawImage(carSprite(car.color, carLen * 2), -s / 2, -s / 2, s, s);
+    g.drawImage(carSprite(car.color, carLen * 2, car.model), -s / 2, -s / 2, s, s);
     g.restore();
 
+    if (car.emoji) this.#emoji(car.emoji, x, y - carLen * 0.95);
     if (car.name && y > HUD_H) {
       g.globalAlpha = 0.9;
       g.font = '600 13px system-ui, sans-serif';
@@ -277,6 +296,14 @@ export class Renderer {
       g.fillText(car.name, x, y + carLen * 0.72);
       g.globalAlpha = 1;
     }
+  }
+
+  #emoji(symbol, x, y) {
+    const { g } = this;
+    g.font = `${Math.round(this.carLen * 0.62)}px system-ui, sans-serif`;
+    g.textAlign = 'center';
+    g.fillStyle = '#fff';
+    g.fillText(symbol, x, y + this.carLen * 0.2);
   }
 
   /** Sherik ekrandan chiqib ketsa, qayerda ekanini ko'rsatuvchi belgi. */
@@ -298,6 +325,7 @@ export class Renderer {
     g.font = '700 14px system-ui, sans-serif';
     g.textAlign = 'center';
     g.fillText(`${Math.abs(Math.round(peer.d - this.camera))} m`, x, up ? py + 21 : py - 11);
+    if (peer.emoji) this.#emoji(peer.emoji, x, up ? py + 62 : py - 52);
   }
 
   #speedLines(now) {
