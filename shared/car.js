@@ -1,39 +1,36 @@
 import {
-  DRAFT_RANGE, DRAFT_SPEED, DRIFT_KICK, DRIFT_MIN, DRIFT_NITRO, DRIFT_TIME, GEARS, LANE_CHANGE_TIME, LANES,
-  MAX_SPEED, NITRO_DRAFT_FILL, NITRO_PICKUP, NITRO_SHOTS, NITRO_SHOT_TIME, NITRO_SPEED, NITRO_START, REDLINE_WAIT,
-  SHIFT_KICK, SHIFT_NITRO, TRACK_LENGTH, TURN_BONUS, TURN_GEAR, TURN_SPEED,
+  BRAKE, COAST_RATE, DRAFT_RANGE, DRAFT_SPEED, EXIT_KICK, EXIT_NITRO, GAS_RATE, LANE_CHANGE_TIME, LANES, MAX_SPEED,
+  NITRO_DRAFT_FILL, NITRO_PICKUP, NITRO_SHOTS, NITRO_SHOT_TIME, NITRO_SPEED, NITRO_START, SKID_SPEED, SKID_TIME,
+  SLIP_MARGIN, SLIP_TIME, START_SPEED, TOP_SPEED, TRACK_LENGTH, TURN_BONUS, TURN_SPEED,
 } from './constants.js';
-import { carById, greenOf } from './cars.js';
+import { carById } from './cars.js';
 import { turnAt } from './track.js';
 
 // Fizika qat'iy qadam bilan hisoblanadi: natija telefon tezligiga bog'liq emas.
 export const STEP = 1 / 120;
 const PICK = { d: 6, lane: 0.6 };
-const TOP = GEARS.length - 1;
+const NEAR = 30; // metr: burilishga shuncha qolganda GAZ xavfsiz tezlikdan oshirmaydi
+const REACTION = 0.5; // soniya: "TORMOZ!" ogohlantirishi shuncha zaxira bilan chiqadi
 
 /**
- * Mashina o'zi yuradi. To'g'ri yo'lda yashil zonada GAZ bir marta bosiladi (uzatma toza almashadi),
- * burilishda esa burilish tomonidagi tugma ushlab turiladi (drift). Xatoga jazo yo'q, faqat mukofot kamayadi.
+ * Ikki pedal: gas va brake (ushlab turiladi). Burilishga xavfsiz tezlikdan tez kirgan mashina sirpanib ketadi,
+ * vaqtida sekinlagani esa chiqishda turtki va nitro oladi.
  */
 export class Car {
   constructor(track, modelId = 'sport') {
     this.model = carById(modelId);
-    this.green = greenOf(this.model);
     this.track = track;
     this.steps = 0;
     this.d = 0; // bosib o'tilgan masofa
     this.v = 0;
     this.lane = 1; // borayotgan yo'lak
     this.lanePos = 1; // hozirgi (kasrli) joylashuv
-    this.hold = 0; // bosib turilgan yo'nalish: -1, 0, 1
-    // Motor
-    this.gear = 0;
-    this.rpm = 0; // 0..1
-    this.redFor = 0; // qizilda necha soniya
-    this.missed = false; // bu uzatmada GAZ erta bosilgan
-    // Drift
+    this.gas = this.brake = false; // pedallar
+    // Burilish
     this.turn = null; // hozirgi burilish
-    this.drift = 0; // shu burilishda jami necha soniya ushlandi
+    this.slip = 0; // shu burilishda necha soniya haddan tez yurdi
+    this.skid = 0; // sirpanishning qolgan vaqti
+    this.skidded = false; // shu burilishda sirpandimi
     // Nitro
     this.tank = NITRO_START; // 0..1
     this.shot = 0; // yonib turgan zarbaning qolgan vaqti
@@ -42,7 +39,7 @@ export class Car {
     this.taken = new Set();
     this.next = 0;
     // Unvonlar uchun (shared/titles.js)
-    this.stats = { clean: 0, early: 0, late: 0, turns: 0, drift: 0, shots: 0, pickups: 0, draft: 0 };
+    this.stats = { clean: 0, skids: 0, turns: 0, braked: 0, shots: 0, pickups: 0, draft: 0 };
   }
 
   get t() {
@@ -57,38 +54,27 @@ export class Car {
     return this.tank >= 1 / NITRO_SHOTS - 1e-6;
   }
 
-  /** Hozir sirpanyaptimi. */
-  get sliding() {
-    return this.turn !== null && this.hold === this.turn.side;
+  /** Burilishdagi xavfsiz tezlik: ichki yo'lakda kattaroq. */
+  limit(turn) {
+    return TURN_SPEED * this.model.grip * (1 + turn.side * (this.lanePos - 1) * TURN_BONUS);
   }
 
-  /** GAZ bosildi. Qaytadi: 'shift' (toza) | 'early' | null (hozir uzatma almashmaydi) */
-  press() {
-    if (this.finishTime !== null || this.turn || this.gear === TOP || this.missed) return null;
-    if (this.rpm > this.green[1]) {
-      this.#shift();
-      this.stats.late++;
-      return 'late';
-    }
-    if (this.rpm < this.green[0]) {
-      this.missed = true; // tez-tez bosib yashilni "ovlab" bo'lmaydi
-      this.stats.early++;
-      return 'early';
-    }
-    this.#shift();
-    this.#boost(SHIFT_KICK, SHIFT_NITRO);
-    this.stats.clean++;
-    return 'shift';
+  /** Hozirgi yoki keyingi burilish: { turn, dist, brake: hozir tormoz bosish kerakmi } yoki null */
+  ahead() {
+    const turn = this.track.turns.find((t) => t.to > this.d);
+    if (!turn) return null;
+    const dist = Math.max(0, turn.from - this.d), limit = this.limit(turn);
+    const need = (this.v ** 2 - limit ** 2) / (2 * BRAKE * this.model.brake);
+    return { turn, dist, brake: this.v > limit + SLIP_MARGIN && dist < need + this.v * REACTION };
   }
 
   /** Marradagi yakuniy statistika. */
   summary() {
-    const { turns, drift } = this.stats;
-    return { ...this.stats, drift: turns ? drift / turns : 0, tank: this.tank };
+    return { ...this.stats, tank: this.tank };
   }
 
   steer(dir) {
-    if (this.finishTime !== null) return false;
+    if (this.finishTime !== null || this.skid) return false;
     const lane = Math.max(0, Math.min(LANES - 1, this.lane + dir));
     if (lane === this.lane) return false;
     this.lane = lane;
@@ -104,10 +90,9 @@ export class Car {
     return true;
   }
 
-  /** Zo'r start: mashina birdan 2-uzatmada jo'naydi. */
+  /** Zo'r start. */
   launch() {
-    this.v = GEARS[1][0];
-    this.gear = 1;
+    this.v = Math.max(this.v, START_SPEED);
     this.#fill(NITRO_PICKUP);
   }
 
@@ -126,13 +111,12 @@ export class Car {
     this.tank = n;
     this.lanePos = l;
     this.lane = Math.round(l);
-    while (this.gear < TOP && GEARS[this.gear][0] < v) this.gear++;
     for (const item of this.track.items) if (item.d <= d + PICK.d) this.taken.add(item.id);
   }
 
   /**
    * Bir qadam. peer: { d, lanePos } | null.
-   * onEvent('late' | 'drift' | 'weak' | 'pickup' | 'finish')
+   * onEvent('clean' | 'skid' | 'pickup' | 'finish')
    */
   step(onEvent, peer = null) {
     this.steps++;
@@ -143,32 +127,20 @@ export class Car {
     }
 
     this.shot = Math.max(0, this.shot - STEP);
+    this.skid = Math.max(0, this.skid - STEP);
     const turn = turnAt(this.track, this.d);
     if (turn !== this.turn) {
-      if (this.turn) this.#endDrift(onEvent);
+      if (this.turn) this.#exit(onEvent);
       this.turn = turn;
-      this.gear = Math.min(this.gear, TURN_GEAR);
-      this.rpm = this.redFor = 0;
-      this.missed = false;
+      this.slip = 0;
     }
-    if (!turn) this.#engine(onEvent);
-    else if (this.sliding) this.drift = Math.min(DRIFT_TIME, this.drift + STEP);
-
-    let target = this.#cruise(turn) * this.model.top;
-    let rate = target > this.v ? 2.6 : 1.3;
-    if (this.gear < 2) rate *= this.model.start;
-    if (this.burning) {
-      target = NITRO_SPEED;
-      rate = 5;
-    }
-    if (turn) target *= 1 + turn.side * (this.lanePos - 1) * TURN_BONUS;
-    this.drafting = this.isBehind(peer);
+    if (turn && !this.skid) this.#grip(turn, onEvent);
+    this.drafting = !turn && this.isBehind(peer);
     if (this.drafting) {
-      target += DRAFT_SPEED * this.model.draft;
       this.stats.draft += STEP;
       this.#fill(NITRO_DRAFT_FILL * this.model.draft * STEP);
     }
-    this.v = Math.min(MAX_SPEED, this.v + (target - this.v) * rate * STEP);
+    this.v = Math.max(0, Math.min(MAX_SPEED, this.v + this.#pull(turn) * STEP));
 
     const shift = STEP / LANE_CHANGE_TIME;
     const gap = this.lane - this.lanePos;
@@ -178,53 +150,52 @@ export class Car {
     this.#collect(onEvent);
     if (this.d >= TRACK_LENGTH) {
       this.finishTime = this.t - (this.d - TRACK_LENGTH) / this.v;
-      this.shot = this.drift = 0;
+      this.shot = this.skid = 0;
       this.drafting = false;
       onEvent('finish');
     }
   }
 
-  /** Motor intilayotgan tezlik. */
-  #cruise(turn) {
-    if (turn) return Math.min(TURN_SPEED, GEARS[this.gear][0] + 2);
-    const low = this.gear ? GEARS[this.gear - 1][0] : 16;
-    return low + (GEARS[this.gear][0] - low) * (this.gear === TOP ? 1 : Math.min(1, this.rpm / this.green[0]));
-  }
-
-  #engine(onEvent) {
-    if (this.gear === TOP) {
-      this.rpm += (0.6 - this.rpm) * 3 * STEP;
-      return;
+  /** Tezlanish, m/s². */
+  #pull(turn) {
+    const { v, model } = this;
+    if (this.skid) return (SKID_SPEED - v) * 4;
+    if (this.brake) {
+      this.stats.braked += STEP;
+      return -BRAKE * model.brake;
     }
-    this.rpm = Math.min(1, this.rpm + STEP / GEARS[this.gear][1]);
-    if (this.rpm < 1) return;
-    this.redFor += STEP;
-    if (this.redFor < REDLINE_WAIT) return;
-    this.#shift();
-    this.stats.late++;
-    onEvent('late');
+    if (this.burning) return (NITRO_SPEED - v) * 5;
+    if (!this.gas) return -v * COAST_RATE;
+    const near = turn ?? turnAt(this.track, this.d + NEAR);
+    const top = near ? this.limit(near) : TOP_SPEED * model.top + (this.drafting ? DRAFT_SPEED * model.draft : 0);
+    if (near && v > top) return 0; // o'zi sekinlashmaydi: tormoz kerak
+    return (top - v) * GAS_RATE * (v < 30 ? model.start : 1);
   }
 
-  #shift() {
-    this.gear++;
-    this.rpm = this.redFor = 0;
-    this.missed = false;
+  /** Haddan tez kirgan mashina tashqi yo'lakka sirpanib ketadi. */
+  #grip(turn, onEvent) {
+    if (this.v <= this.limit(turn) + SLIP_MARGIN) return;
+    this.slip += STEP;
+    if (this.slip < SLIP_TIME) return;
+    this.slip = 0;
+    this.skidded = true;
+    this.skid = SKID_TIME;
+    this.shot = 0;
+    this.lane = turn.side > 0 ? 0 : LANES - 1;
+    this.stats.skids++;
+    onEvent('skid');
   }
 
-  /** Burilish tugadi: qancha uzoq ushlangan bo'lsa, turtki shuncha kuchli. */
-  #endDrift(onEvent) {
-    const power = this.drift / DRIFT_TIME;
-    this.drift = 0;
+  /** Burilish tugadi: sirpanmagan bo'lsa, mukofot. */
+  #exit(onEvent) {
     this.stats.turns++;
-    this.stats.drift += power;
-    if (power < DRIFT_MIN) return;
-    this.#boost(DRIFT_KICK * this.model.drift * power, DRIFT_NITRO * this.model.drift * power);
-    onEvent(power > 0.99 ? 'drift' : 'weak');
-  }
-
-  #boost(speed, nitro) {
-    this.v = Math.min(MAX_SPEED, this.v + speed);
-    this.#fill(nitro);
+    const clean = !this.skidded;
+    this.skidded = false;
+    if (!clean) return;
+    this.stats.clean++;
+    this.v = Math.min(MAX_SPEED, this.v + EXIT_KICK * this.model.exit);
+    this.#fill(EXIT_NITRO * this.model.exit);
+    onEvent('clean');
   }
 
   #fill(n) {

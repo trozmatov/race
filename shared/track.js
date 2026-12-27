@@ -24,7 +24,7 @@ export function buildTrack(seed) {
     const to = d + 110 + rnd() * 50;
     const side = rnd() < 0.5 ? -1 : 1;
     turns.push({ from: d, to, side });
-    d = to + 150 + rnd() * 80; // to'g'ri yo'l: ikki marta uzatma almashtirishga yetadi
+    d = to + 150 + rnd() * 80; // to'g'ri yo'l: tezlik yig'ishga yetadi
   }
   const items = [];
   let lane = 1;

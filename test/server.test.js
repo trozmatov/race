@@ -361,11 +361,11 @@ test('reaksiya raqibga boradi, tez-tez va noto‘g‘risi o‘tmaydi', async (t)
 });
 
 test('unvonlar: ikki xil, statistikaga mos, buzuq ma’lumotga chidamli', () => {
-  const base = { start: null, clean: 5, early: 0, late: 2, turns: 9, drift: 0.7, shots: 8, tank: 0.2, pickups: 8, draft: 1, lead: 0.5, reacts: 0 };
+  const base = { start: null, clean: 6, skids: 2, braked: 4, turns: 9, shots: 8, tank: 0.2, pickups: 8, draft: 1, lead: 0.5, reacts: 0 };
   const names = (x, y) => pickTitles([{ stats: x && { ...base, ...x }, won: true }, { stats: y && { ...base, ...y }, won: false }]).map((v) => v.name);
   assert.deepEqual(names({ lead: 0.1 }, { lead: 0.9 }), ['Oxirgi soniya qahramoni', 'Erta quvongan']);
-  assert.deepEqual(names({ drift: 1 }, null), ['Drift ustasi', 'Yo‘lda qolib ketgan']);
-  const same = names({ drift: 1 }, { drift: 1 });
+  assert.deepEqual(names({ clean: 9 }, null), ['Burilish ustasi', 'Yo‘lda qolib ketgan']);
+  const same = names({ clean: 9 }, { clean: 9 });
   assert.notEqual(same[0], same[1]);
   const odd = cleanStats({ clean: 'x', shots: 1e9, tank: -4, start: '<b>' });
   assert.deepEqual([odd.clean, odd.shots, odd.tank, odd.start], [0, 60, 0, null]);

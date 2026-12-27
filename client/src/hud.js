@@ -26,11 +26,10 @@ export const hud = {
     if (theirs !== null) this.row($('hud-peer'), theirs);
   },
 
-  /** Pastki panel: tezlik, o'rin, uzatma, nitro zarbalari va aylanish/drift ko'rsatkichi. */
-  dash({ v, gear, tank, burning, place, gauge }) {
+  /** Pastki panel: tezlik, o'rin, nitro zarbalari. gauge: { value, safe?, brake, gas, hint } */
+  dash({ v, tank, burning, place, gauge }) {
     setText($('dash-speed'), String(Math.round(v * 4.5)));
     setText($('dash-place'), place ? `${place}-o‘rin` : '');
-    setText($('dash-gear'), `${gear}-uzatma`);
     $('dash-place').classList.toggle('first', place === 1);
 
     const shots = Math.floor(tank * NITRO_SHOTS + 1e-4);
@@ -41,25 +40,17 @@ export const hud = {
     n.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < shots));
 
     const meter = $('meter');
-    meter.dataset.mode = gauge.mode;
-    meter.classList.toggle('green', Boolean(gauge.green));
-    meter.classList.toggle('red', Boolean(gauge.red));
+    meter.classList.toggle('turn', Boolean(gauge.safe));
+    meter.classList.toggle('fast', gauge.value > gauge.safe);
+    meter.classList.toggle('red', Boolean(gauge.brake));
     meter.style.setProperty('--v', Math.min(1, gauge.value).toFixed(3));
-    if (gauge.zone) {
-      meter.style.setProperty('--a', `${gauge.zone[0] * 100}%`);
-      meter.style.setProperty('--b', `${gauge.zone[1] * 100}%`);
-    }
-    if (performance.now() > this.flashUntil) {
+    if (gauge.safe) meter.style.setProperty('--b', `${(gauge.safe * 100).toFixed(1)}%`);
+    if (performance.now() > this.flashUntil || gauge.brake) {
       meter.classList.remove('good', 'bad');
       setText($('meter-text'), gauge.hint ?? '');
     }
-    const drift = gauge.mode === 'drift';
-    $('pad-gas').classList.toggle('ready', gauge.mode === 'gas' && Boolean(gauge.green));
-    for (const [id, side] of [['pad-left', -1], ['pad-right', 1]]) {
-      const mine = drift && gauge.side === side;
-      $(id).classList.toggle('call', mine && gauge.waiting);
-      $(id).classList.toggle('ready', mine && gauge.green);
-    }
+    $('pad-brake').classList.toggle('call', Boolean(gauge.brake));
+    $('pad-gas').classList.toggle('call', Boolean(gauge.gas));
   },
 
   /** Ko'rsatkich ustidagi qisqa baho. */

@@ -3,20 +3,20 @@
 export const LANES = 3;
 export const TRACK_LENGTH = 3150; // metr (taxminan 60 soniya)
 
-// Uzatmalar: [eng katta tezlik m/s, motor aylanishi to'lguncha soniya]
-export const GEARS = [[26, 1.3], [36, 1.6], [45, 2], [54, 1]];
-export const TURN_GEAR = 2; // burilishda shu uzatmagacha tushadi (0 dan sanaladi: 3-uzatma)
-export const GREEN = [0.6, 0.9]; // aylanishning yashil zonasi: shu yerda GAZ bosilsa, toza almashadi
-export const REDLINE_WAIT = 0.4; // qizilda shuncha soniya turgach, uzatma o'zi (mukofotsiz) almashadi
-export const SHIFT_KICK = 10; // toza almashtirish qo'shadigan tezlik
-export const SHIFT_NITRO = 0.12;
+export const TOP_SPEED = 54; // m/s, GAZ bilan
+export const GAS_RATE = 1.15; // GAZda tezlashish keskinligi
+export const COAST_RATE = 0.3; // hech narsa bosilmasa, sekinlashish
+export const BRAKE = 42; // TORMOZ, m/s²
 
-export const TURN_SPEED = 42;
+export const TURN_SPEED = 40; // burilishning xavfsiz tezligi: GAZ undan oshirmaydi, lekin tez kirilsa, mashina sirpanadi
 export const TURN_BONUS = 0.08; // burilishda ichki yo'lak shuncha tez, tashqisi shuncha sekin
-export const DRIFT_TIME = 1.7; // burilishda jami shuncha soniya ushlansa, drift to'la
-export const DRIFT_MIN = 0.25; // bundan kam ulushi hisobga olinmaydi
-export const DRIFT_KICK = 14; // burilishdan chiqishdagi turtki
-export const DRIFT_NITRO = 0.18;
+export const SLIP_MARGIN = 3; // xavfsiz tezlikdan shuncha oshsa ham ushlaydi
+export const SLIP_TIME = 0.3; // undan tez kirgan mashina shuncha soniyada sirpanib ketadi
+export const SKID_TIME = 0.8; // sirpanish davomi
+export const SKID_SPEED = 22; // sirpanganda tushadigan tezlik
+export const EXIT_KICK = 9; // toza burilishdan chiqishdagi turtki
+export const EXIT_NITRO = 0.22;
+export const START_SPEED = 26; // zo'r start
 
 export const DRAFT_SPEED = 5; // sherik orqasida (havo oqimida) qo'shimcha tezlik
 export const DRAFT_RANGE = [5, 42]; // metr

@@ -33,15 +33,16 @@ Yo‘lda to‘siq yo‘q: ikki mashina marraga kim birinchi yetishini hal qiladi
 | | |
 |---|---|
 | Yo‘lak | ◀ ▶, yo‘lning chap/o‘ng yarmi yoki ← → |
-| GAZ | mashina o‘zi yuradi. Ko‘rsatkich **yashil**ga yetganda bir marta bosing (↑): uzatma toza almashadi, tezlik va nitro qo‘shiladi. Bosmasangiz, uzatma mukofotsiz almashadi |
-| Drift | burilishda ◀ yoki ▶ ni burilish tomonga ushlab turing. Qancha uzoq ushlansa, chiqishdagi turtki shuncha kuchli |
-| Nitro | toza uzatma va driftdan yig‘iladi. Har bosish (probel) bitta zarba, bakka 3 ta sig‘adi |
+| GAZ | ushlab tursangiz tezlashadi (↑). Uzatmalar yo‘q |
+| TORMOZ | ushlab tursangiz sekinlashadi (↓). Burilish oldidagi qizil chiziqlarda bosing |
+| Burilish | juda tez kirsangiz, mashina tashqi yo‘lakka sirpanib, tezligini yo‘qotadi. Toza o‘tsangiz, chiqishda turtki va nitro olasiz. Burilish ichida GAZ xavfsiz tezlikdan oshirmaydi |
+| Nitro | toza burilish va ⚡ dan yig‘iladi. Har bosish (probel) bitta zarba, bakka 3 ta sig‘adi. Burilishda yoqsangiz, sirpanasiz |
 | ⚡ | zarbaning uchdan birini beradi |
 | Yashil yo‘lak | burilishning ichki tomoni: 8% tezroq, tashqi tomoni shuncha sekin |
 | Havo oqimi | raqibning orqasidan yursangiz, tezlashasiz va nitro to‘ladi |
 | Zo‘r start | «KETDIK!» chiqqach 0,35 soniya ichida GAZ bosing. Erta bossangiz, imkoniyat ketadi |
 
-Xato uchun jazo yo‘q: hech narsa bosmasangiz ham marraga yetasiz, faqat kechroq.
+Tormozni umuman bosmasangiz ham marraga yetasiz, faqat 10 soniyadan ko‘proq kechikib.
 
 **Kompyuter bilan poyga:** raqib yutsangiz kuchayadi, yutqazsangiz yengillashadi.
 
@@ -50,9 +51,9 @@ Xato uchun jazo yo‘q: hech narsa bosmasangiz ham marraga yetasiz, faqat kechro
 | | Kuchli tomoni | Zaif tomoni |
 |---|---|---|
 | Sport | hammasi o‘rtacha | – |
-| Matiz | yashil zonasi keng | tezligi biroz past |
-| Drift | driftdan kuchli turtki | nitrosi qisqaroq |
-| Muskul | nitrosi uzunroq | driftdan foydasi kam |
+| Matiz | burilishda tezroq yuradi | to‘g‘ri yo‘lda biroz sekin |
+| Drift | burilishdan otilib chiqadi | nitrosi qisqaroq |
+| Muskul | nitrosi uzunroq | tormozi sustroq |
 | Yuk mashinasi | raqib orqasida juda tez | sekin jo‘naydi |
 
 Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini tekshiradi. Mashinani xonada va poygalar orasida almashtirish mumkin.
@@ -65,7 +66,7 @@ Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini t
 - **Foto-finish:** farq 0,4 soniyadan kam bo‘lsa, marra sekin ko‘rsatiladi.
 - **Manzaralar:** Tungi shahar, Qizilqum, Qorli dovon, Samarqand navbat bilan almashadi.
 - **Natija rasmi:** «Rasmini ulashish» telefonda ulashish oynasini ochadi, kompyuterda faylni saqlaydi.
-- **Vibratsiya:** Android’da toza uzatma, to‘la drift, nitro, raqib reaksiyasi va marrada. iPhone brauzerlari buni qo‘llamaydi.
+- **Vibratsiya:** Android’da toza burilish, sirpanish, nitro, raqib reaksiyasi va marrada. iPhone brauzerlari buni qo‘llamaydi.
 
 ### Bo‘yoq jangi
 
@@ -101,7 +102,7 @@ Shart hal bo‘lmaguncha oddiy yangi poyga boshlanmaydi.
 shared/            server va brauzer uchun umumiy
   constants.js     tezlik, masofa, vaqtlar, ranglar (balans shu yerda)
   track.js         seed bo‘yicha burilishlar va ⚡
-  car.js           mashina fizikasi: uzatma, drift, nitro, havo oqimi
+  car.js           mashina fizikasi: gaz, tormoz, burilish, nitro, havo oqimi
   cars.js          mashinalar va ularning xususiyatlari
   bot.js           kompyuter haydovchi
   duel.js          bo‘yoq jangi qoidalari va hakami

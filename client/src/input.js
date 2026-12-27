@@ -2,11 +2,11 @@ const $ = (id) => document.getElementById(id);
 
 /**
  * Boshqaruv: pastki paneldagi tugmalar, yo'lning chap/o'ng yarmi yoki klaviatura
- * (← → burilish, ushlab turilsa drift; ↑ gaz; probel: nitro). Tozalash funksiyasini qaytaradi.
+ * (← → yo'lak; ↑ gaz, ↓ tormoz: ushlab turiladi; probel: nitro). Tozalash funksiyasini qaytaradi.
  * Reaksiyalar: chapdagi tugmalar yoki 1-4 raqamlari.
- * onSteer(-1 | 1) bosilganda, onSteer(0) qo'yib yuborilganda chaqiriladi.
+ * onSteer(-1 | 1); onGas va onBrake(true) bosilganda, (false) qo'yib yuborilganda chaqiriladi.
  */
-export function listenControls(surface, { onSteer, onGas, onNitro, onReact }) {
+export function listenControls(surface, { onSteer, onGas, onBrake, onNitro, onReact }) {
   const abort = new AbortController();
   const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal, passive: false });
 
@@ -15,7 +15,6 @@ export function listenControls(surface, { onSteer, onGas, onNitro, onReact }) {
     e.preventDefault();
     onSteer(e.clientX < window.innerWidth / 2 ? -1 : 1);
   });
-  for (const type of ['pointerup', 'pointercancel']) listen(surface, type, () => onSteer(0));
 
   const hold = (el, press, release) => {
     const up = () => {
@@ -31,30 +30,29 @@ export function listenControls(surface, { onSteer, onGas, onNitro, onReact }) {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(el, type, up);
     up();
   };
-  hold($('pad-left'), () => onSteer(-1), () => onSteer(0));
-  hold($('pad-right'), () => onSteer(1), () => onSteer(0));
-  hold($('pad-gas'), onGas);
+  hold($('pad-left'), () => onSteer(-1));
+  hold($('pad-right'), () => onSteer(1));
+  hold($('pad-gas'), () => onGas(true), () => onGas(false));
+  hold($('pad-brake'), () => onBrake(true), () => onBrake(false));
   hold($('pad-nitro'), onNitro);
   $('reactions').querySelectorAll('button').forEach((b, i) => hold(b, () => onReact(i)));
 
   const STEER = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
-  const GAS = new Set(['ArrowUp', 'KeyW']);
-  let steerKey = null;
+  const PEDALS = { ArrowUp: onGas, KeyW: onGas, ArrowDown: onBrake, KeyS: onBrake };
   listen(window, 'keydown', (e) => {
     if (/^Digit[1-4]$/.test(e.code) && !e.repeat) onReact(Number(e.code[5]) - 1);
-    if (!STEER[e.code] && !GAS.has(e.code) && e.code !== 'Space') return;
+    if (!STEER[e.code] && !PEDALS[e.code] && e.code !== 'Space') return;
     e.preventDefault();
     if (e.repeat) return;
-    if (STEER[e.code]) {
-      steerKey = e.code;
-      onSteer(STEER[e.code]);
-    } else if (GAS.has(e.code)) onGas();
+    if (STEER[e.code]) onSteer(STEER[e.code]);
+    else if (PEDALS[e.code]) PEDALS[e.code](true);
     else onNitro();
   });
-  listen(window, 'keyup', (e) => {
-    if (e.code === steerKey) onSteer(0);
+  listen(window, 'keyup', (e) => PEDALS[e.code]?.(false));
+  listen(window, 'blur', () => {
+    onGas(false);
+    onBrake(false);
   });
-  listen(window, 'blur', () => onSteer(0));
   return () => abort.abort();
 }
 

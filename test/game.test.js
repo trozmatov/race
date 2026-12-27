@@ -4,7 +4,7 @@ import { buildTrack, makeRandom } from '../shared/track.js';
 import { Car } from '../shared/car.js';
 import { CARS } from '../shared/cars.js';
 import { driveBot } from '../shared/bot.js';
-import { GEARS, GREEN, NITRO_START, TRACK_LENGTH } from '../shared/constants.js';
+import { NITRO_START, TOP_SPEED, TRACK_LENGTH, TURN_SPEED } from '../shared/constants.js';
 
 function drive(seed, skill) {
   const car = new Car(buildTrack(seed));
@@ -12,12 +12,13 @@ function drive(seed, skill) {
   let pickups = 0;
   while (car.finishTime === null) {
     if (skill !== null) driveBot(car, skill, rnd);
+    else car.gas = true; // tormozni bilmaydigan haydovchi
     car.step((e) => { if (e === 'pickup') pickups++; });
   }
   return { time: car.finishTime, pickups };
 }
 const EMPTY = { turns: [], items: [] };
-const run = (car, s, peer) => { for (let i = 0; i < s * 120; i++) car.step(() => {}, peer?.()); return car; };
+const run = (car, s, peer) => { car.gas = true; for (let i = 0; i < s * 120; i++) car.step(() => {}, peer?.()); return car; };
 
 test('bir xil seed bir xil yo‘l beradi', () => {
   assert.deepEqual(buildTrack(42), buildTrack(42));
@@ -43,54 +44,41 @@ test('poyga taxminan 60 soniya, mahorat g‘alaba beradi', (t) => {
   assert.ok(avg[0] < avg[1] && avg[1] < avg[2] && avg[2] < avg[3]);
 });
 
-/** n soniya davomida hodisalarni yig'ib haydaydi. */
-function events(car, s) {
-  const list = [];
-  for (let i = 0; i < Math.round(s * 120); i++) car.step((e) => list.push(e));
-  return list;
-}
-
-test('GAZ: yashilda toza, erta bosilsa imkoniyat ketadi, bosilmasa o‘zi almashadi', () => {
-  const at = (rpm) => {
-    const car = new Car(EMPTY);
-    events(car, GEARS[0][1] * rpm);
-    return car;
-  };
-  const clean = at((GREEN[0] + GREEN[1]) / 2);
-  const { v } = clean;
-  assert.equal(clean.press(), 'shift');
-  assert.ok(clean.gear === 1 && clean.v > v && clean.tank > NITRO_START);
-  const early = at(0.3);
-  assert.equal(early.press(), 'early');
-  events(early, GEARS[0][1] * 0.45);
-  assert.equal(early.press(), null); // ketma-ket bosib yashilni ovlab bo'lmaydi
-  const late = at(0.95);
-  assert.equal(late.press(), 'late');
-  assert.equal(late.tank, NITRO_START);
-  const idle = new Car(EMPTY);
-  assert.deepEqual(events(idle, 15), ['late', 'late', 'late']);
-  assert.equal(idle.gear, GEARS.length - 1);
-  assert.equal(idle.press(), null);
+test('GAZ tezlashtiradi, TORMOZ to‘xtatadi, qo‘yib yuborilsa sekinlashadi', () => {
+  const car = new Car(EMPTY);
+  for (let i = 0; i < 120; i++) car.step(() => {});
+  assert.equal(car.d, 0); // o'zi yurmaydi
+  run(car, 6);
+  assert.ok(Math.abs(car.v - TOP_SPEED) < 1);
+  car.gas = false;
+  for (let i = 0; i < 120; i++) car.step(() => {});
+  assert.ok(car.v < TOP_SPEED - 8 && car.v > 30);
+  car.gas = car.brake = true; // tormoz ustun
+  for (let i = 0; i < 150; i++) car.step(() => {});
+  assert.equal(car.v, 0);
 });
 
-test('drift: burilish oxirida ushlangan vaqtga qarab mukofot, jazo yo‘q', () => {
-  const track = { turns: [{ from: 0, to: 100, side: 1 }], items: [] };
-  const drift = (s, side = 1) => {
+test('burilish: tormozlagan toza o‘tadi, tez kirgan sirpanadi, nitro ham sirpantiradi', () => {
+  const track = { turns: [{ from: 200, to: 330, side: 1 }], items: [] };
+  const go = (brake, nitro) => {
     const car = new Car(track);
     const list = [];
-    for (let i = 0; car.d < 101; i++) {
-      car.hold = i < s * 120 ? side : 0;
+    let warned = false;
+    while (car.d < 331) {
+      const next = car.ahead();
+      warned ||= Boolean(next?.brake);
+      car.gas = true;
+      car.brake = brake && !(nitro && car.turn) && car.v > TURN_SPEED && Boolean(next?.brake || car.brake);
+      if (nitro && car.turn && !car.stats.shots) car.shoot();
       car.step((e) => list.push(e));
     }
-    return { car, list };
+    return { car, list, warned };
   };
-  const none = drift(0);
-  const half = drift(0.9);
-  const full = drift(99);
-  assert.deepEqual([none.list, half.list, full.list], [[], ['weak'], ['drift']]);
-  assert.ok(full.car.v > half.car.v && half.car.v > none.car.v);
-  assert.ok(full.car.tank > half.car.tank && half.car.tank > NITRO_START);
-  assert.deepEqual(drift(99, -1).list, []); // teskari tomonga drift bo'lmaydi
+  const clean = go(true), late = go(false), fire = go(true, true);
+  assert.deepEqual([clean.list, late.list, fire.list], [['clean'], ['skid'], ['skid']]);
+  assert.ok(clean.warned && clean.car.t < late.car.t - 0.2);
+  assert.ok(clean.car.v > late.car.v && clean.car.tank > NITRO_START && late.car.tank === NITRO_START);
+  assert.equal(late.car.lane, 0); // tashqi yo'lakka
 });
 
 test('nitro: har bosish bitta zarba, bo‘sh bakda ishlamaydi', () => {
@@ -111,10 +99,10 @@ test('burilishda ichki yo‘lak tez, sherik orqasida tezlashadi', () => {
   assert.ok(c.drafting && c.tank > NITRO_START && c.d > run(new Car(EMPTY), 5).d + 10);
 });
 
-test('sahifa yangilansa, tezlikka mos uzatmadan davom etadi', () => {
+test('sahifa yangilansa, o‘sha joy va tezlikdan davom etadi', () => {
   const car = new Car(EMPTY);
   car.restore({ t: 20, d: 800, l: 2, v: 45, n: 0.5 });
-  assert.deepEqual([car.gear, car.lane, Math.round(car.t)], [2, 2, 20]);
+  assert.deepEqual([car.v, car.lane, Math.round(car.t)], [45, 2, 20]);
 });
 
 test('mashinalar teng: hech biri doim yutmaydi', (t) => {

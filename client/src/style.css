@@ -276,20 +276,20 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 .gauge b.first { color: var(--green); }
 .gauge strong { font: 400 21px/1 var(--display); text-align: right; font-variant-numeric: tabular-nums; }
 .gauge small { display: block; font: 500 11px/1.2 system-ui, sans-serif; color: var(--muted); }
-/* Aylanish / drift: yashil zona GREEN (shared/constants.js) bilan bir xil */
+/* Tezlik. Burilish yaqinlashsa: yashil qism xavfsiz tezlik, qizili ortiqcha */
 .meter {
-  --a: 60%; --b: 90%;
+  --b: 62%;
   position: relative; height: 30px; border-radius: 9px; overflow: hidden; border: 2px solid var(--line);
-  background: linear-gradient(90deg, #0a1122 var(--a), #1c7a4a 0 var(--b), #7a2530 0);
+  background: #0a1122;
 }
-.meter[data-mode="drift"], .meter[data-mode="top"], .meter[data-mode="off"] { background: #0a1122; }
+.meter.turn { background: linear-gradient(90deg, #1c7a4a var(--b), #7a2530 0); }
 .meter i {
   position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--v, 0));
   background: var(--blue); opacity: .85;
 }
-.meter[data-mode="drift"] i { background: var(--yellow); }
-.meter.green i { background: var(--green); opacity: 1; }
-.meter.red i { background: #ff5a64; }
+.meter.turn i { background: var(--green); }
+.meter.turn.fast i { background: #e0a21c; }
+.meter.turn.red i { background: #ff5a64; }
 .meter span {
   position: absolute; inset: 0; display: grid; place-items: center; white-space: nowrap;
   font: 700 13px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000;
@@ -298,17 +298,14 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 .meter.good span { font: 400 16px/1 var(--display); color: var(--green); }
 .meter.bad span { color: #ffb3b8; }
 .pad-btn {
-  width: 70px; height: 88px; flex: none; border-radius: 18px; background: #24335a;
+  width: 64px; height: 88px; flex: none; border-radius: 18px; background: #24335a;
   box-shadow: 0 5px 0 rgba(0, 0, 0, .45); display: grid; place-items: center;
 }
 .pad-btn svg { width: 44px; fill: var(--text); }
-.pad-btn.call { animation: call .5s ease-in-out infinite alternate; }
 .pad-btn.down { background: var(--blue); transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
-.pad-btn.ready { background: var(--green); }
-.pad-btn.down svg, .pad-btn.ready svg { fill: #06101c; }
-@keyframes call { to { background: #a8861a; } }
+.pad-btn.down svg { fill: #06101c; }
 .nitro {
-  position: relative; width: 74px; height: 74px; flex: none; margin-left: auto; border-radius: 50%; display: grid; place-items: center;
+  position: absolute; right: 14px; bottom: calc(100% + 12px); width: 74px; height: 74px; box-shadow: 0 4px 12px rgba(0, 0, 0, .5); border-radius: 50%; display: grid; place-items: center;
   background: conic-gradient(var(--yellow) calc(var(--n, 0) * 1turn), #2a3859 0);
 }
 .nitro span {
@@ -322,14 +319,19 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 .nitro.low span { color: var(--muted); }
 .nitro.down { transform: scale(.95); }
 .nitro.burn span { background: var(--yellow); color: #14120a; }
-.gas {
+.gas, .brake {
   width: 104px; height: 88px; flex: none; border-radius: 22px; background: var(--blue); color: #06101c;
   font: 400 25px/1.1 var(--display); box-shadow: 0 5px 0 rgba(0, 0, 0, .45);
 }
-.gas small { display: block; font: 700 12px/1.3 system-ui, sans-serif; }
-.gas.down { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); background: #1a8fc7; }
-.gas.ready { background: var(--green); }
-@media (max-width: 350px) { .pad-btn { width: 56px; } .nitro { width: 62px; height: 62px; } .nitro span { width: 52px; height: 52px; font-size: 12px; } .nitro i { bottom: 13px; } .gas { width: 82px; } }
+.brake { width: 86px; margin-left: auto; background: #b8323c; color: #fff; font-size: 16px; }
+.gas.down, .brake.down { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
+.gas.down { background: var(--green); }
+.brake.down { background: #ff5a64; }
+.gas.call { animation: call-gas .5s ease-in-out infinite alternate; }
+.brake.call { animation: call-brake .16s linear infinite alternate; }
+@keyframes call-gas { to { background: #8fdcff; } }
+@keyframes call-brake { to { background: var(--yellow); color: #14120a; } }
+@media (max-width: 350px) { .pad-btn { width: 52px; } .nitro { width: 62px; height: 62px; } .nitro span { width: 52px; height: 52px; font-size: 12px; } .nitro i { bottom: 13px; } .gas { width: 88px; } .brake { width: 74px; font-size: 14px; } }
 
 @media (max-height: 700px) {
   .brand { padding-bottom: 10px; }

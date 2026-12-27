@@ -76,13 +76,15 @@ export const sound = {
     [600, 900].forEach((f, i) => tone(f, 0.08, { type: 'triangle', at: i * 0.05, vol: 0.22 }));
     noise(0.12, { freq: 1800, to: 500, vol: 0.12, type: 'bandpass' });
   },
-  late: () => tone(150, 0.2, { type: 'sawtooth', to: 80, vol: 0.14 }),
-  drift() {
+  clean() {
     [700, 940, 1250].forEach((f, i) => tone(f, 0.1, { type: 'triangle', at: i * 0.06, vol: 0.2 }));
     noise(0.25, { freq: 2600, to: 900, vol: 0.12, type: 'bandpass' });
   },
   weak: () => tone(330, 0.1, { type: 'triangle', to: 260, vol: 0.14 }),
-  early: () => tone(220, 0.09, { type: 'triangle', to: 170, vol: 0.16 }),
+  skid() {
+    noise(0.7, { freq: 2400, to: 900, vol: 0.3, type: 'bandpass' });
+    tone(700, 0.6, { type: 'sawtooth', to: 260, vol: 0.07 });
+  },
   shoot(vol = 1) {
     tone(520, 0.09, { type: 'square', to: 190, vol: 0.13 * vol });
     noise(0.06, { freq: 1500, vol: 0.14 * vol, type: 'bandpass' });
@@ -102,7 +104,7 @@ export const sound = {
   lose: () => [392, 370, 349, 294].forEach((f, i) => tone(f, i === 3 ? 0.6 : 0.2, { type: 'triangle', at: i * 0.2, vol: 0.26 })),
 };
 
-// --- Motor: ohang aylanishga bog'liq, uzatmani quloq bilan ham sezsa bo'ladi ---
+// --- Motor: ohang tezlik va aylanishga bog'liq ---
 let motor = null;
 
 export function setEngine(speed, rpm, nitro) {
