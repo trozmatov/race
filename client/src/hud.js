@@ -7,7 +7,6 @@ const setText = (el, text) => { if (el.textContent !== text) el.textContent = te
 /** Poyga ustidagi yozuvlar: masofalar, sanoq, xabarlar. */
 export const hud = {
   start(me, peer) {
-    this.peer = peer;
     for (const [side, p] of [['me', me], ['peer', peer]]) {
       const row = $(`hud-${side}`);
       row.hidden = !p;

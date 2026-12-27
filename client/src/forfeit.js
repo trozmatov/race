@@ -6,8 +6,8 @@ import { serverNow, socket } from './net.js';
 const $ = (id) => document.getElementById(id);
 const LEVELS = { yengil: 'Yengil shart', orta: 'O‘rtacha shart', ogir: 'Kubok sharti', maxsus: 'Maxsus shart' };
 const RULES = {
-  yengil: 'Farq 1 soniyadan kam: yengil shart',
-  orta: 'Farq 1 soniyadan ko‘p: o‘rtacha shart',
+  yengil: 'Zo‘rg‘a yutildi: yengil shart',
+  orta: 'Ishonchli g‘alaba: o‘rtacha shart',
   ogir: '🏆 Kubok sharti: eng og‘iri!',
 };
 const send = (action, extra) => { if (socket.connected) socket.emit('forfeit', { do: action, ...extra }); };

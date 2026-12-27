@@ -188,6 +188,61 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 .hud-toast.on { opacity: 1; }
 .hud-banner { top: calc(150px + env(safe-area-inset-top)); background: var(--yellow); color: #14120a; }
 
+#overlay { position: absolute; inset: 0; pointer-events: none; display: none; }
+[data-screen="race"] #overlay, [data-screen="duel"] #overlay { display: block; }
+
+/* O'yin turi */
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.games button { min-height: 46px; padding: 4px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-weight: 700; font-size: 15px; }
+.games button[aria-pressed="true"] { border-color: var(--yellow); background: #2d2a14; }
+.solo { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.solo .btn { padding: 6px; }
+
+/* Bo'yoq jangi */
+#screen-duel { position: absolute; inset: 0; pointer-events: none; }
+.duel-hud {
+  display: flex; align-items: center; gap: 8px; max-width: 520px; margin: 0 auto;
+  padding: calc(8px + env(safe-area-inset-top)) 62px 0 8px;
+}
+.duel-hud .icon { pointer-events: auto; }
+.duel-side { flex: 1; min-width: 0; }
+.duel-side b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel-side span { display: flex; gap: 4px; margin-top: 4px; }
+.duel-side i { width: 11px; height: 11px; border-radius: 50%; background: #2a3859; }
+.duel-side i.on { background: var(--c); box-shadow: 0 0 8px var(--c); }
+.duel-side.right { text-align: right; }
+.duel-side.right span { flex-direction: row-reverse; }
+#duel-clock { min-width: 46px; text-align: center; font: 400 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+#duel-clock.hot { color: var(--yellow); font-size: 20px; }
+.duel-pad {
+  position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; height: calc(142px + env(safe-area-inset-bottom));
+  display: flex; justify-content: flex-end; align-items: center; padding: 0 16px env(safe-area-inset-bottom);
+}
+.fire {
+  position: relative; pointer-events: auto; touch-action: none; width: 118px; height: 118px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--yellow) calc(var(--n, 1) * 1turn), #2a3859 0);
+}
+.fire span { width: 98px; height: 98px; border-radius: 50%; display: grid; place-items: center; padding-bottom: 14px; background: #ff5a3c; color: #14080a; font: 400 20px/1 var(--display); }
+.fire i { position: absolute; bottom: 31px; width: 9px; height: 9px; border-radius: 50%; background: rgba(0, 0, 0, .35); }
+.fire i:nth-of-type(1) { margin-right: 42px; }
+.fire i:nth-of-type(2) { margin-right: 14px; }
+.fire i:nth-of-type(3) { margin-left: 14px; }
+.fire i:nth-of-type(4) { margin-left: 42px; }
+.fire i.on { background: #fff; }
+.fire.down { transform: scale(.95); }
+.fire.low span { background: #5b3a3a; color: #c9b0b0; }
+[data-screen="duel"] .reactions {
+  left: 50%; transform: translateX(-46%); top: auto; bottom: calc(24px + env(safe-area-inset-bottom)); grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 350px) {
+  .duel-pad { padding-left: 8px; padding-right: 8px; }
+  .fire { width: 100px; height: 100px; }
+  .fire span { width: 82px; height: 82px; font-size: 17px; }
+  .fire i { bottom: 25px; }
+  [data-screen="duel"] .reactions { gap: 2px; }
+}
+
 .reactions {
   position: absolute; left: max(6px, calc(50% - 300px)); top: calc(66px + env(safe-area-inset-top)); display: grid; gap: 6px; pointer-events: auto;
 }

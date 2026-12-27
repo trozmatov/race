@@ -58,6 +58,90 @@ export function listenControls(surface, { onSteer, onGas, onNitro, onReact }) {
   return () => abort.abort();
 }
 
+const STICK = 46; // px: joystik shuncha surilsa, to'la tezlik
+/**
+ * "Bo'yoq jangi" boshqaruvi: ekranning istalgan joyini bosib surish = yurish, OTISH tugmasi (bosib tursa ham bo'ladi).
+ * Klaviatura: strelkalar yoki WASD, probel. Holat input = { x, y, fire, stick } ga yoziladi.
+ */
+export function listenDuel(surface, input, { onReact, onFire }) {
+  const abort = new AbortController();
+  const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal, passive: false });
+  let finger = null;
+  const keys = new Set();
+
+  listen(surface, 'pointerdown', (e) => {
+    if (finger !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    finger = e.pointerId;
+    surface.setPointerCapture?.(finger);
+    input.stick = { x: e.clientX, y: e.clientY };
+  });
+  listen(surface, 'pointermove', (e) => {
+    if (e.pointerId !== finger) return;
+    const dx = e.clientX - input.stick.x, dy = e.clientY - input.stick.y;
+    const len = Math.hypot(dx, dy);
+    const k = len < 6 ? 0 : 1 / Math.max(STICK * 0.6, len); // ozgina titrash hisobga olinmaydi
+    input.x = dx * k;
+    input.y = dy * k;
+    if (len > STICK * 1.4) { // joystik barmoqqa ergashadi: yo'nalishni tez almashtirsa bo'ladi
+      input.stick.x = e.clientX - dx * (STICK * 1.4 / len);
+      input.stick.y = e.clientY - dy * (STICK * 1.4 / len);
+    }
+  });
+  const drop = (e) => {
+    if (e && e.pointerId !== finger) return;
+    finger = null;
+    input.stick = null;
+    input.x = input.y = 0;
+  };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(surface, type, drop);
+
+  const fire = $('pad-fire');
+  const shoot = (on) => {
+    input.fire = on;
+    fire.classList.toggle('down', on);
+    if (on) onFire();
+  };
+  listen(fire, 'pointerdown', (e) => {
+    e.preventDefault();
+    fire.setPointerCapture?.(e.pointerId);
+    shoot(true);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(fire, type, () => shoot(false));
+  $('reactions').querySelectorAll('button').forEach((b, i) => listen(b, 'pointerdown', (e) => {
+    e.preventDefault();
+    onReact(i);
+  }));
+
+  const DIRS = {
+    ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
+  };
+  const walk = () => {
+    input.x = Math.sign([...keys].reduce((n, k) => n + DIRS[k][0], 0));
+    input.y = Math.sign([...keys].reduce((n, k) => n + DIRS[k][1], 0));
+  };
+  listen(window, 'keydown', (e) => {
+    if (/^Digit[1-4]$/.test(e.code) && !e.repeat) onReact(Number(e.code[5]) - 1);
+    if (!DIRS[e.code] && e.code !== 'Space') return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === 'Space') return shoot(true);
+    keys.add(e.code);
+    walk();
+  });
+  listen(window, 'keyup', (e) => {
+    if (e.code === 'Space') shoot(false);
+    if (keys.delete(e.code)) walk();
+  });
+  listen(window, 'blur', () => {
+    keys.clear();
+    shoot(false);
+    drop();
+  });
+  shoot(false);
+  return () => abort.abort();
+}
+
 /** Sahifa siljishi, kattalashishi va uzoq bosish menyusini o'chiradi. */
 export function lockPage() {
   const stop = (e) => e.preventDefault();
@@ -69,6 +153,6 @@ export function lockPage() {
   });
   // Eski iOS'da touch-action yetarli emas: o'yin paytida siljishni to'liq to'xtatamiz.
   document.addEventListener('touchmove', (e) => {
-    if (document.body.dataset.screen === 'race' || e.touches.length > 1) e.preventDefault();
+    if (['race', 'duel'].includes(document.body.dataset.screen) || e.touches.length > 1) e.preventDefault();
   }, { passive: false });
 }

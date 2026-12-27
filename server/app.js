@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
 import { CARS } from '../shared/cars.js';
-import { CAR_COLORS, NAME_MAX } from '../shared/constants.js';
+import { CAR_COLORS, GAMES, NAME_MAX } from '../shared/constants.js';
 import { DEFAULT_TIMING, Room } from './room.js';
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
@@ -121,6 +121,9 @@ export function createApp({ timing } = {}) {
 
     on('room:leave', leave);
     on('car', (id) => { if (active() && carId(id)) room.setCar(player, id); });
+    on('game', (id) => { if (active() && GAMES.some((g) => g.id === id)) room.setGame(id); });
+    on('duel:move', (s) => { if (active()) room.duelMove(player, s); });
+    on('duel:fire', (s) => { if (active()) room.duelFire(player, s); });
     on('ready', (value) => { if (active()) room.setReady(player, value === true); });
     on('forfeit', (data) => { if (active()) room.act(player, data); });
     on('state', (s) => { if (active()) room.updateState(player, s); });

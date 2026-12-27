@@ -67,6 +67,15 @@ Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini t
 - **Natija rasmi:** «Rasmini ulashish» telefonda ulashish oynasini ochadi, kompyuterda faylni saqlaydi.
 - **Vibratsiya:** Android’da toza uzatma, to‘la drift, nitro, raqib reaksiyasi va marrada. iPhone brauzerlari buni qo‘llamaydi.
 
+### Bo‘yoq jangi
+
+Xonada **🎨 Bo‘yoq jangi** tanlansa, poyga o‘rniga qonsiz otishma boshlanadi. Hisob, kubok va shartlar poyga bilan umumiy.
+
+- Ekranni bosib surasiz: yurasiz. **OTISH** nishonga o‘zi oladi, bosib tursangiz ketma-ket otadi. Kompyuterda: strelkalar va probel.
+- Raqibga **5 marta** bo‘yoq tekkizgan yutadi. 75 soniyada tugamasa, oldindagi yutadi; teng bo‘lsa, birinchi tekkizgan.
+- 4 ta shar bor, vaqt bilan to‘ladi. Qutilar 3 zarbada sinadi, devor sinmaydi.
+- Tegishni server hal qiladi (`shared/duel.js`). Robot bilan o‘ynaganda xuddi shu kod brauzerda ishlaydi.
+
 ### Shart
 
 | Natija | Shart |
@@ -90,6 +99,8 @@ shared/            server va brauzer uchun umumiy
   car.js           mashina fizikasi: uzatma, drift, nitro, havo oqimi
   cars.js          mashinalar va ularning xususiyatlari
   bot.js           kompyuter haydovchi
+  duel.js          bo‘yoq jangi qoidalari va hakami
+  duelbot.js       jangdagi robot
   titles.js        hazil unvonlar
 server/
   index.js         ishga tushirish (PORT, 0.0.0.0)
@@ -103,6 +114,8 @@ client/
   src/ui.js        kirish, xona, natija ekranlari
   src/forfeit.js   natija ekranidagi shart bloki
   src/race.js      bitta poyga
+  src/duelgame.js  bitta bo‘yoq jangi
+  src/duelview.js  jang maydonini chizish
   src/peer.js      sherik harakatini silliqlash (interpolatsiya)
   src/render.js    yo‘l va mashinalarni chizish
   src/scenery.js   yo‘l manzaralari

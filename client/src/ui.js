@@ -1,5 +1,5 @@
 import { carById, CARS } from '../../shared/cars.js';
-import { CAR_COLORS, CUP_WINS } from '../../shared/constants.js';
+import { CAR_COLORS, CUP_WINS, GAMES } from '../../shared/constants.js';
 import { carSprite, drawAvatar } from './draw.js';
 import { paintForfeit } from './forfeit.js';
 
@@ -12,7 +12,7 @@ export const profile = { name: '', color: CAR_COLORS[0].id, car: CARS[0].id };
 
 export function show(name) {
   document.body.dataset.screen = name;
-  for (const id of ['home', 'lobby', 'race', 'replay', 'result']) $(`screen-${id}`).hidden = id !== name;
+  for (const id of ['home', 'lobby', 'race', 'duel', 'replay', 'result']) $(`screen-${id}`).hidden = id !== name;
   document.activeElement?.blur();
 }
 
@@ -86,6 +86,25 @@ export function initPickers(onPick) {
   paintHome();
 }
 
+/** O'yin turi tugmalari (xona va natija). onPick(id) */
+export function initGames(onPick) {
+  for (const box of document.querySelectorAll('.games')) {
+    box.replaceChildren(...GAMES.map((game) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.game = game.id;
+      b.textContent = `${game.icon} ${game.name}`;
+      b.onclick = () => onPick(game.id);
+      return b;
+    }));
+  }
+}
+
+export function paintGames(id) {
+  for (const b of document.querySelectorAll('.games button')) b.setAttribute('aria-pressed', b.dataset.game === id);
+  for (const list of document.querySelectorAll('.tips')) list.hidden = list.dataset.game !== id;
+}
+
 export function paintPicker(box, id, hex) {
   if (!box.firstChild) return;
   const car = carById(id);
@@ -142,7 +161,7 @@ export function paintLobby(state, myId) {
   $('lobby-code').textContent = state.code;
   $('lobby-invite').hidden = Boolean(peer);
   const cards = [me, peer].filter(Boolean).map((p) => playerCard(
-    p, !p.connected ? 'Aloqasi uzildi, kutyapmiz…' : p.ready ? 'Tayyor!' : 'Tayyorlanmoqda', p === me ? 'Siz' : carById(p.car).name, p.ready,
+    p, !p.connected ? 'Aloqasi uzildi, kutyapmiz…' : p.ready ? 'Tayyor!' : 'Tayyorlanmoqda', p === me ? 'Siz' : state.game === 'poyga' ? carById(p.car).name : '', p.ready,
   ));
   if (!peer) {
     const empty = document.createElement('div');
@@ -151,6 +170,8 @@ export function paintLobby(state, myId) {
     cards.push(empty);
   }
   document.querySelector('[data-players]').replaceChildren(...cards);
+  paintGames(state.game);
+  $('lobby-car').hidden = state.game !== 'poyga';
   paintPicker($('lobby-car'), me.car, hexOf(me.color));
   readyButton($('btn-ready'), $('lobby-hint'), me, peer, 'Tayyorman', 'Sherigingiz kodni yoki havolani ochsin.');
 }
@@ -161,7 +182,7 @@ function readyButton(btn, hint, me, peer, label, aloneText) {
   btn.textContent = me.ready ? 'Bekor qilish' : label;
   hint.textContent = !peer ? aloneText
     : me.ready ? `${peer.name} tugmani bosishini kutyapmiz…`
-      : peer.ready ? `${peer.name} tayyor, sizni kutyapti!` : 'Ikkalangiz bossangiz, poyga boshlanadi.';
+      : peer.ready ? `${peer.name} tayyor, sizni kutyapti!` : 'Ikkalangiz bossangiz, o‘yin boshlanadi.';
 }
 
 export function paintResult(state, result, myId) {
@@ -169,12 +190,14 @@ export function paintResult(state, result, myId) {
   const peer = state.players.find((p) => p.id !== myId);
   if (!peer) return;
   const winner = state.players.find((p) => p.id === result.winnerId);
+  const { hits } = result; // faqat bo'yoq jangida
   const times = state.players.map((p) => result.times[p.id]);
   const title = winner
     ? `${result.cup ? '🏆 Kubok' : 'G‘olib'}: ${winner.name}!`
-    : times.every((t) => t === null) ? 'Hech kim marraga yetmadi' : 'Durang! Soniyama-soniya';
-  const order = [...state.players].sort((a, b) => (result.times[a.id] ?? 1e9) - (result.times[b.id] ?? 1e9));
-  paintCards(title, order.map((p) => ({ ...p, ms: result.times[p.id], title: result.titles[p.id] })), winner);
+    : hits ? 'Durang!' : times.every((t) => t === null) ? 'Hech kim marraga yetmadi' : 'Durang! Soniyama-soniya';
+  const order = [...state.players].sort((a, b) => (hits
+    ? hits[b.id] - hits[a.id] : (result.times[a.id] ?? 1e9) - (result.times[b.id] ?? 1e9)));
+  paintCards(title, order.map((p) => ({ ...p, hits: hits?.[p.id], ms: result.times[p.id], title: result.titles[p.id] })), winner);
   const cups = me.cups + peer.cups ? `  🏆 ${me.cups}:${peer.cups}` : '';
   $('result-score').querySelector('span').textContent = result.cup ? `Kubok hal bo‘ldi!${cups}` : `${CUP_WINS} g‘alabagacha${cups}`;
   $('result-score').querySelector('strong').textContent = `${me.score}:${peer.score}`;
@@ -185,7 +208,9 @@ export function paintResult(state, result, myId) {
   notice('result-notice', peer.connected ? '' : `${peer.name} bilan aloqa uzildi, qaytishini kutyapmiz…`);
   readyButton($('btn-again'), $('result-hint'), me, peer, 'Yana bir bor', '');
   // Avval shart, keyin yangi poyga
-  $('btn-again').hidden = $('result-hint').hidden = $('result-car').hidden = paintForfeit(state.forfeit, state.players, myId);
+  $('btn-again').hidden = $('result-hint').hidden = $('result-games').hidden = paintForfeit(state.forfeit, state.players, myId);
+  $('result-car').hidden = $('btn-again').hidden || state.game !== 'poyga';
+  paintGames(state.game);
   paintPicker($('result-car'), me.car, hexOf(me.color));
 }
 
@@ -193,7 +218,10 @@ export function paintResult(state, result, myId) {
 function paintCards(title, order, winner) {
   $('result-title').textContent = title;
   const best = order[0].ms;
-  const rows = order.map((p) => ({
+  const rows = order.map((p) => (p.hits !== undefined ? {
+    name: p.name, color: hexOf(p.color), model: p.car, time: `${p.hits} ochko`, note: p.id === winner?.id ? 'g‘olib' : '',
+    badge: `${p.title.emoji} ${p.title.name}`, why: p.title.why,
+  } : {
     name: p.name, color: hexOf(p.color), model: p.car, time: p.ms === null ? '—' : formatTime(p.ms),
     note: p.ms === null ? 'ulgurmadi' : p.ms > best ? `+${formatGap(p.ms - best)} s` : winner ? 'birinchi' : '',
     badge: `${p.title.emoji} ${p.title.name}`, why: p.title.why,
@@ -211,19 +239,21 @@ function paintCards(title, order, winner) {
   picture = { title, rows: rows.map((r) => ({ ...r, note: `${r.note ? `${r.note} · ` : ''}${r.why}` })) };
 }
 
-export function paintSoloResult(me, ms, bot, botMs, titles) {
-  const won = ms <= botMs;
-  const cards = [{ ...me, id: 'me', ms, title: titles[0] }, { ...bot, ms: botMs, title: titles[1] }];
-  if (!won) cards.reverse();
-  paintCards(won ? 'Siz yutdingiz!' : 'Robot yutdi!', cards, cards[0]);
+/** mine/theirs: { ms } yoki { hits }; won: null = durang; hint: keyingi safar uchun maslahat */
+export function paintSoloResult({ me, bot, mine, theirs, won, titles, game, hint }) {
+  const cards = [{ ...me, id: 'me', ...mine, title: titles[0] }, { ...bot, ...theirs, title: titles[1] }];
+  if (won === false) cards.reverse();
+  paintCards(won === null ? 'Durang!' : won ? 'Siz yutdingiz!' : 'Robot yutdi!', cards, won === null ? null : cards[0]);
+  paintGames(game);
   $('result-score').hidden = $('forfeit').hidden = true;
-  $('btn-again').hidden = $('result-hint').hidden = $('result-car').hidden = false;
+  $('btn-again').hidden = $('result-hint').hidden = $('result-games').hidden = false;
+  $('result-car').hidden = game !== 'poyga';
   paintPicker($('result-car'), me.car, hexOf(me.color));
   notice('result-notice', '');
   $('btn-again').disabled = false;
   $('btn-again').classList.remove('waiting');
   $('btn-again').textContent = 'Yana bir bor';
-  $('result-hint').textContent = won ? 'Keyingi safar Robot kuchliroq haydaydi.' : 'Burilishda yashil yo‘lakni tanlang!';
+  $('result-hint').textContent = hint;
 }
 
 /** Juda kichik farq 0.00 bo'lib qolmasin. */

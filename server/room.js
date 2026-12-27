@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { CUP_WINS, freeColor, MAX_SPEED, REACT_GAP, REACTIONS, THEMES, TRACK_LENGTH } from '../shared/constants.js';
-import { cleanStats, pickTitles } from '../shared/titles.js';
+import { CUP_WINS, freeColor, GAMES, MAX_SPEED, REACT_GAP, REACTIONS, THEMES, TRACK_LENGTH } from '../shared/constants.js';
+import { Duel } from '../shared/duel.js';
+import { cleanStats, duelTitles, pickTitles } from '../shared/titles.js';
 import { Forfeit } from './forfeit.js';
 import { Deck } from './tasks.js';
 
@@ -10,6 +11,9 @@ export const DEFAULT_TIMING = {
   idleGrace: 5 * 60_000, // xona/natija ekranida: havola yuborish uchun boshqa ilovaga o'tishadi
   finishWait: 30_000, // birinchi marraga yetgach, ikkinchisini kutish
   raceLimit: 150_000, // poyganing eng uzun davomiyligi
+  duelTick: 30, // jang hakami shuncha ms da bir hisoblaydi
+  duelLag: 100, // va shuncha ms orqadan: xabari yo'lda bo'lgan chap berish ham hisobga olinadi
+  duelEnd: 1200, // oxirgi bo'yoq tekkanini ko'rib ulgurishsin
 };
 
 /**
@@ -23,7 +27,8 @@ export class Room {
     this.onEmpty = onEmpty;
     this.players = [];
     this.phase = 'lobby';
-    this.race = null;
+    this.game = GAMES[0].id;
+    this.race = null; // { seed, theme, startAt, duel? }
     this.result = null;
     this.forfeit = null; // oxirgi poyganing sharti
     this.staked = false; // hozirgi poyga "ikki karra yoki hech narsa"mi
@@ -101,6 +106,14 @@ export class Room {
     this.broadcastState();
   }
 
+  /** O'yin turi. Almashsa, ikkalasi qaytadan tayyorligini bildiradi. */
+  setGame(game) {
+    if (this.phase === 'racing' || this.forfeit?.open || game === this.game) return;
+    this.game = game;
+    for (const p of this.players) p.ready = false;
+    this.broadcastState();
+  }
+
   // --- Poyga ---
 
   setReady(player, ready) {
@@ -133,17 +146,46 @@ export class Room {
       if (this.cupOver) p.score = 0;
     }
     this.cupOver = false;
+    if (this.game === 'boyoq') this.#startDuel();
     // Faqat ikkala holat ham tozalangach yuboramiz: aks holda eski masofa ketib qoladi.
     for (const p of this.players) p.socket.emit('race:start', this.raceInfo(p));
-    this.limitTimer = setTimeout(() => this.#endRace(), this.timing.countdown + this.timing.raceLimit).unref();
+    if (!this.race.duel) this.limitTimer = setTimeout(() => this.#endRace(), this.timing.countdown + this.timing.raceLimit).unref();
   }
 
   raceInfo(player) {
     const peer = this.peerOf(player);
+    const { duel } = this.race;
     return {
+      game: this.game, side: this.players.indexOf(player),
+      duel: duel && this.#elapsed > 0 ? duel.snapshot() : null,
       staked: this.staked, theme: this.race.theme, seed: this.race.seed, startAt: this.race.startAt, serverNow: Date.now(),
       you: player.state, finished: player.finish, peer: peer?.state ?? null,
     };
+  }
+
+  #startDuel() {
+    const duel = new Duel(this.race.seed, {
+      lag: this.timing.duelLag / 1000,
+      onEvent: (e) => {
+        this.emit('duel:event', e);
+        if (e.type === 'end') this.finishTimer = setTimeout(() => this.#endRace(), this.timing.duelEnd).unref();
+      },
+    });
+    this.race.duel = duel;
+    this.duelTimer = setInterval(() => duel.advance(this.#elapsed), this.timing.duelTick).unref();
+  }
+
+  duelMove(player, s) {
+    const duel = this.phase === 'racing' && this.race.duel;
+    if (!duel || !s || this.#elapsed < 0) return;
+    if (duel.report(this.players.indexOf(player), s, this.#elapsed)) {
+      this.peerOf(player)?.socket?.volatile.emit('duel:peer', { t: s.t, x: s.x, y: s.y });
+    }
+  }
+
+  duelFire(player, s) {
+    const duel = this.phase === 'racing' && this.race.duel;
+    if (duel && s && this.#elapsed > 0) duel.fire(this.players.indexOf(player), s, this.#elapsed);
   }
 
   get #elapsed() {
@@ -152,7 +194,7 @@ export class Room {
 
   /** Sekundiga 15 marta keladigan holat: tekshirib, sherigiga uzatamiz. */
   updateState(player, s) {
-    if (this.phase !== 'racing') return;
+    if (this.phase !== 'racing' || this.race.duel) return;
     if (![s?.t, s?.d, s?.l, s?.v, s?.n, s?.f].every(Number.isFinite)) return;
     if (s.t < 0 || s.t > this.#elapsed + 1.5) return;
     if (player.state && (s.t <= player.state.t || s.d < player.state.d - 1)) return;
@@ -177,7 +219,7 @@ export class Room {
 
   finish(player, data) {
     const ms = data?.ms;
-    if (this.phase !== 'racing' || player.finish !== null || !Number.isFinite(ms)) return;
+    if (this.phase !== 'racing' || this.race.duel || player.finish !== null || !Number.isFinite(ms)) return;
     const { d, t } = player.state ?? { d: 0, t: 0 };
     // Oxirgi ma'lum holatdan eng katta tezlikda ham bundan oldin yetib bo'lmaydi.
     const earliest = (t + (TRACK_LENGTH - Math.min(d, TRACK_LENGTH)) / MAX_SPEED) * 1000;
@@ -195,19 +237,22 @@ export class Room {
   #endRace() {
     this.#stopTimers();
     const [a, b] = this.players;
+    const { duel } = this.race;
     const time = (p) => p.finish ?? Infinity;
     let winner = null;
-    if (time(a) !== time(b)) winner = time(a) < time(b) ? a : b;
+    if (duel) winner = this.players[duel.winner] ?? null;
+    else if (time(a) !== time(b)) winner = time(a) < time(b) ? a : b;
     if (winner) winner.score++;
     this.cupOver = winner?.score >= CUP_WINS;
     if (this.cupOver) winner.cups++;
-    const titles = pickTitles(this.players.map((p) => ({ stats: p.stats, won: p === winner, last: p.title })));
+    const titles = duel ? duelTitles(duel.players, duel.winner, [a.title, b.title]) : pickTitles(this.players.map((p) => ({ stats: p.stats, won: p === winner, last: p.title })));
     this.players.forEach((p, i) => { p.title = titles[i].name; });
-    this.#settle(winner);
+    this.#settle(winner, duel);
     this.phase = 'result';
     this.race = null;
     this.result = {
-      winnerId: winner?.id ?? null, cup: this.cupOver,
+      winnerId: winner?.id ?? null, cup: this.cupOver, game: this.game,
+      hits: duel && Object.fromEntries(this.players.map((p, i) => [p.id, duel.players[i].hits])),
       titles: Object.fromEntries(this.players.map((p, i) => [p.id, titles[i]])),
       times: Object.fromEntries(this.players.map((p) => [p.id, p.finish])),
     };
@@ -217,18 +262,21 @@ export class Room {
   }
 
   /** Kim qanday shart bajaradi. */
-  #settle(winner) {
+  #settle(winner, duel) {
     const stake = this.staked ? this.forfeit : null;
     this.staked = false;
     if (!winner) return stake?.resume();
     const voided = stake?.loser === winner;
     if (voided && !this.cupOver) return stake.cancel();
     const loser = this.peerOf(winner);
-    const gapMs = loser.finish === null ? null : loser.finish - winner.finish;
+    // Jangda bir ochko farq "zo'rg'a yutdi" hisoblanadi
+    const close = duel && Math.abs(duel.players[0].hits - duel.players[1].hits) <= 1;
+    const gapMs = duel ? (close ? 0 : null) : loser.finish === null ? null : loser.finish - winner.finish;
     this.forfeit = new Forfeit({ winner, loser, gapMs, deck: this.deck, stake: voided ? null : stake, cup: this.cupOver, voided });
   }
 
   #stopTimers() {
+    clearInterval(this.duelTimer);
     clearTimeout(this.limitTimer);
     clearTimeout(this.finishTimer);
   }
@@ -241,7 +289,7 @@ export class Room {
 
   publicState() {
     return {
-      code: this.code, phase: this.phase,
+      code: this.code, phase: this.phase, game: this.game,
       forfeit: this.phase === 'result' ? this.forfeit?.view() ?? null : null,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, color: p.color, car: p.car, ready: p.ready, score: p.score, cups: p.cups,

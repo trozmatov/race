@@ -18,16 +18,31 @@ const RULES = [
   (s) => ['🏁', 'Halol haydovchi', 'qoidani buzmadi, shoshilmadi', 1],
   (s) => ['🎵', 'Sayrga chiqqan', 'yo‘ldan zavq oldi', s.won ? 0 : 1.5],
 ];
+// Bo'yoq jangi. s: { won, shots, landed, walls, crates, moved, taken, behind }
+const DUEL_RULES = [
+  (s) => ['🎯', 'Mergan', `${s.shots} otishdan ${s.landed} tasi tegdi`, s.landed >= 3 && s.landed / s.shots >= 0.3 ? 7 : 0],
+  (s) => ['🖌️', 'Devor rassomi', `devorlarni ${s.walls} marta bo‘yadi`, s.walls >= 14 ? 3 + s.walls / 10 : 0],
+  (s) => ['🚿', 'Bo‘yoq quvuri', `${s.shots} marta otdi`, s.shots >= 28 ? 5 : 0],
+  (s) => ['🗿', 'Haykal', 'joyidan deyarli qimirlamadi', s.moved < 250 ? 6 : 0],
+  (s) => ['🦋', 'Kapalak', 'bir joyda turmadi', s.moved > 1300 ? 4 : 0],
+  (s) => ['📦', 'Quti kushandasi', `${s.crates} ta qutini sindirdi`, s.crates >= 3 ? 4.5 : 0],
+  (s) => ['🧼', 'Top-toza', 'unga bitta ham bo‘yoq tegmadi', s.won && !s.taken ? 10 : 0],
+  (s) => ['🔥', 'Kuldan chiqqan', `${s.behind} ochko ortda qolib, yutdi`, s.won && s.behind >= 2 ? 9 : 0],
+  (s) => ['😴', 'Erta quvongan', 'oldinda edi, lekin boy berdi', !s.won && s.ahead >= 2 ? 9 : 0],
+  (s) => ['🌈', 'Yuruvchi rasm', 'boshdan-oyoq bo‘yaldi', !s.won ? 2 : 0],
+  (s) => ['😎', 'Sovuqqon', 'shoshmasdan ishini qildi', 1],
+  (s) => ['🎨', 'Havaskor rassom', 'san’at qurbon talab qiladi', 1],
+];
 const LOST = { emoji: '🐌', name: 'Yo‘lda qolib ketgan', why: 'marra hali ham kutyapti' };
 
 /**
  * Ikki o'yinchiga ikki xil unvon. list: [{ stats | null, won, last }], last: oldingi unvoni (takrorlanmasin).
  */
-export function pickTitles(list) {
+export function pickTitles(list, rules = RULES) {
   const taken = new Set();
   return list.map(({ stats, won, last }) => {
     if (!stats) return LOST;
-    const [emoji, name, why] = RULES.map((rule) => rule({ ...stats, won }))
+    const [emoji, name, why] = rules.map((rule) => rule({ ...stats, won }))
       .filter(([, title, , weight]) => weight > 0 && !taken.has(title))
       .sort((a, b) => score(b, last) - score(a, last))[0];
     taken.add(name);
@@ -37,6 +52,13 @@ export function pickTitles(list) {
 const score = ([, name, , weight], last) => weight - (name === last ? 4 : 0);
 
 const NUMBERS = { clean: 40, early: 40, late: 40, turns: 40, drift: 1, shots: 60, tank: 1, pickups: 60, draft: 200, lead: 1, reacts: 400 };
+
+/** players: Duel o'yinchilari, winner: 0 | 1 | null, last: [oldingi unvonlar] */
+export function duelTitles(players, winner, last = []) {
+  return pickTitles(players.map((p, i) => ({
+    stats: { ...p.stats, ahead: players[1 - i].stats.behind }, won: i === winner, last: last[i],
+  })), DUEL_RULES);
+}
 
 /** Mijozdan kelgan statistika: faqat kutilgan sonlar qoladi. */
 export function cleanStats(raw) {

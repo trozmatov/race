@@ -408,3 +408,57 @@ test('shartlar: farqqa qarab og‘irlik, ism bilan, takrorlanmaydi', () => {
     }
   }
 });
+
+test('bo‘yoq jangi: tanlash, otish, natija, kubok hisobi umumiy', async (t) => {
+  const env = await setup(t, { duelEnd: 20 });
+  const { a, b, ra, rb, code } = await pair(env);
+  a.emit('ready', true);
+  b.emit('game', 'boyoq');
+  b.emit('game', 'shaxmat');
+  await sleep(40);
+  assert.equal(a.state.game, 'boyoq');
+  assert.equal(a.state.players[0].ready, false); // o'yin almashdi: qaytadan rozilik kerak
+  const [sa, sb] = await begin(a, b);
+  assert.deepEqual([sa.game, sa.side, sb.side, sa.duel], ['boyoq', 0, 1, null]);
+  a.emit('game', 'poyga');
+  rewind(env.srv, code, 5);
+  const room = env.srv.rooms.get(code);
+  room.race.duel.blocks = [];
+
+  const moved = once(b, 'duel:peer');
+  a.emit('duel:move', { t: 1, x: 50, y: 119 });
+  a.emit('duel:move', null);
+  assert.equal((await moved)[0].y, 119);
+  assert.ok((await a.ask('finish', { ms: 60000 }).catch(() => ({}))).error !== undefined || room.phase === 'racing');
+
+  room.race.duel.players[0].hits = 4;
+  const now = (Date.now() - room.race.startAt) / 1000;
+  const shot = once(b, 'duel:event');
+  const result = once(b, 'race:result');
+  a.emit('duel:fire', { t: now, dx: 0, dy: -1, n: 7 });
+  const [e] = await shot;
+  assert.deepEqual([e.type, e.side, e.n], ['shot', 0, 7]);
+  const [r] = await result;
+  assert.equal(r.winnerId, ra.id);
+  assert.deepEqual(r.hits, { [ra.id]: 5, [rb.id]: 0 });
+  assert.equal(b.state.forfeit.level, 'orta');
+  assert.deepEqual([b.state.game, b.state.players.map((p) => p.score)], ['boyoq', [1, 0]]);
+});
+
+test('bo‘yoq jangi: uzilgan o‘yinchi hisob va joyi bilan qaytadi', async (t) => {
+  const env = await setup(t);
+  const { a, b, ra, code } = await pair(env);
+  a.emit('game', 'boyoq');
+  await sleep(30);
+  await begin(a, b);
+  rewind(env.srv, code, 5);
+  const { duel } = env.srv.rooms.get(code).race;
+  duel.players[1].hits = 2;
+  a.emit('duel:move', { t: 1, x: 50, y: 118 });
+  await sleep(40);
+  a.disconnect();
+  const c = await env.client();
+  const back = await c.ask('room:rejoin', { code, token: ra.token });
+  assert.equal(back.race.game, 'boyoq');
+  assert.deepEqual([back.race.duel.hits, back.race.duel.at[0].y], [[0, 2], 118]);
+});

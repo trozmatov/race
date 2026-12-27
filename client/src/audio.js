@@ -83,6 +83,15 @@ export const sound = {
   },
   weak: () => tone(330, 0.1, { type: 'triangle', to: 260, vol: 0.14 }),
   early: () => tone(220, 0.09, { type: 'triangle', to: 170, vol: 0.16 }),
+  shoot(vol = 1) {
+    tone(520, 0.09, { type: 'square', to: 190, vol: 0.13 * vol });
+    noise(0.06, { freq: 1500, vol: 0.14 * vol, type: 'bandpass' });
+  },
+  hurt() {
+    noise(0.22, { freq: 900, to: 200, vol: 0.4 });
+    tone(260, 0.25, { type: 'triangle', to: 110, vol: 0.24 });
+  },
+  crate: () => noise(0.25, { freq: 1200, to: 250, vol: 0.3, type: 'bandpass' }),
   react: () => tone(620, 0.12, { type: 'sine', to: 980, vol: 0.2 }),
   photo() {
     noise(0.09, { freq: 5000, vol: 0.3, type: 'highpass' });
