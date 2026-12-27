@@ -58,9 +58,11 @@ export function listenControls(surface, { onSteer, onGas, onNitro, onReact }) {
   return () => abort.abort();
 }
 
+const LOOK_SLACK = 10; // px: bosganda barmoq shuncha qimirlasa, burilish emas
 const STICK = 46; // px: joystik shuncha surilsa, to'la tezlik
 /**
- * "Bo'yoq jangi" boshqaruvi: ekranning chap yarmi yurish joystiki, o'ng yarmini surish atrofga qarash.
+ * "Bo'yoq jangi" boshqaruvi: ekranning chap yarmi yurish joystiki, OTISH otadi, ko'z raqibga o'zi buriladi (duelgame.js).
+ * O'ng yarmini surish: atrofga o'zi qarash, input.looking shu paytda true.
  * OTISH tugmasini ushlab surish ham buradi: bitta barmoq bilan nishonga olib otsa bo'ladi.
  * Klaviatura: WASD va ↑↓ yurish, ←→ burilish, probel otish; sichqonchani bosib surish: burilish.
  * Holat input = { x, y, turn, fire, stick } ga yoziladi, burilish onLook(piksel) ga.
@@ -69,13 +71,18 @@ export function listenDuel(surface, input, { onLook, onReact, onFire }) {
   const abort = new AbortController();
   const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal, passive: false });
   let walker = null; // joystikdagi barmoq
-  const looks = new Map(); // burayotgan barmoqlar: id -> oxirgi x
+  const looks = new Map(); // burayotgan barmoqlar: id -> { x: oxirgi x, on: surish boshlandimi }
 
   const look = (e) => {
     const last = looks.get(e.pointerId);
-    if (last === undefined) return;
-    looks.set(e.pointerId, e.clientX);
-    onLook(e.clientX - last);
+    if (!last || (!last.on && Math.abs(e.clientX - last.x) < LOOK_SLACK)) return;
+    if (last.on) onLook(e.clientX - last.x);
+    last.on = input.looking = true;
+    last.x = e.clientX;
+  };
+  const unlook = (id) => {
+    looks.delete(id);
+    input.looking = [...looks.values()].some((l) => l.on);
   };
 
   listen(surface, 'pointerdown', (e) => {
@@ -85,7 +92,7 @@ export function listenDuel(surface, input, { onLook, onReact, onFire }) {
     if (walker === null && e.pointerType !== 'mouse' && e.clientX < window.innerWidth / 2) {
       walker = e.pointerId;
       input.stick = { x: e.clientX, y: e.clientY };
-    } else looks.set(e.pointerId, e.clientX);
+    } else looks.set(e.pointerId, { x: e.clientX, on: false });
   });
   listen(surface, 'pointermove', (e) => {
     if (e.pointerId !== walker) return look(e);
@@ -100,8 +107,11 @@ export function listenDuel(surface, input, { onLook, onReact, onFire }) {
     }
   });
   const drop = (e) => {
-    if (e) looks.delete(e.pointerId);
-    else looks.clear();
+    if (e) unlook(e.pointerId);
+    else {
+      looks.clear();
+      input.looking = false;
+    }
     if (e && e.pointerId !== walker) return;
     walker = null;
     input.stick = null;
@@ -118,13 +128,13 @@ export function listenDuel(surface, input, { onLook, onReact, onFire }) {
   listen(fire, 'pointerdown', (e) => {
     e.preventDefault();
     fire.setPointerCapture?.(e.pointerId);
-    looks.set(e.pointerId, e.clientX);
+    looks.set(e.pointerId, { x: e.clientX, on: false });
     shoot(true);
   });
   listen(fire, 'pointermove', look);
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     listen(fire, type, (e) => {
-      looks.delete(e.pointerId);
+      unlook(e.pointerId);
       shoot(false);
     });
   }

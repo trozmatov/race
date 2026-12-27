@@ -10,7 +10,9 @@ import { listenDuel } from './input.js';
 
 const $ = (id) => document.getElementById(id);
 const SEND_HZ = 30;
-const TURN = 0.0068; // radian / piksel
+const TURN = 0.0095; // radian / piksel
+const AUTO_TURN = 2.8; // radian/s: ko'z raqibga o'zi buriladigan eng katta tezlik
+const AUTO_WAIT = 0.7; // soniya: o'zi qaragandan keyin avtomatik burilish shuncha kutadi
 const KEY_TURN = 2.4; // radian/s, klaviaturada
 const PEER_DELAY = 0.1; // sherik harakatini silliqlash zaxirasi
 
@@ -33,7 +35,8 @@ export class DuelGame {
     this.hits = [0, 0];
     this.safe = [0, 0];
     this.over = false;
-    this.input = { x: 0, y: 0, turn: 0, fire: false };
+    this.input = { x: 0, y: 0, turn: 0, fire: false, looking: false };
+    this.lookedAt = -9;
     this.shots = 0;
     this.reactions = {};
     this.reactedAt = 0;
@@ -82,6 +85,16 @@ export class DuelGame {
 
   turn(angle) {
     if (!this.over) this.yaw += angle;
+  }
+
+  /** Ko'z raqib tomonga o'zi buriladi; o'yinchi o'zi qarayotgan bo'lsa, aralashmaydi. */
+  #follow(t, dt) {
+    if (this.input.looking || this.input.turn) this.lookedAt = t;
+    if (t - this.lookedAt < AUTO_WAIT) return;
+    const at = this.#bearing(this.theirs);
+    const off = Math.atan2(Math.sin(at - this.yaw), Math.cos(at - this.yaw));
+    const step = Math.min(AUTO_TURN, Math.abs(off) * 7) * dt;
+    this.turn(Math.sign(off) * Math.min(Math.abs(off), step));
   }
 
   #bearing({ x, y }) {
@@ -226,6 +239,7 @@ export class DuelGame {
   #play(t, dt) {
     const { input, pos, host } = this;
     if (input.turn) this.turn(input.turn * KEY_TURN * dt);
+    this.#follow(t, dt);
     if (input.x || input.y) { // joystik ko'z qaragan tomonga nisbatan
       const cos = Math.cos(this.yaw), sin = Math.sin(this.yaw);
       move(pos, input.x * cos - input.y * sin, input.x * sin + input.y * cos, dt, this.blocks);

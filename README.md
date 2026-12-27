@@ -71,7 +71,7 @@ Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini t
 
 Xonada **🎨 Bo‘yoq jangi** tanlansa, poyga o‘rniga qonsiz otishma boshlanadi. Hisob, kubok va shartlar poyga bilan umumiy.
 
-- Birinchi shaxs ko‘rinishi, telefon tik holatda. Ekranning chap tomoni: yurish, o‘ng tomonini surish: atrofga qarash.
+- Birinchi shaxs ko‘rinishi, telefon tik holatda. Ekranning chap tomoni: yurish, ko‘z raqib tomonga o‘zi buriladi. O‘ng tomonni surish: atrofga o‘zingiz qaraysiz, qo‘yib yuborsangiz 0,7 soniyadan keyin yana raqibga buriladi.
 - **OTISH**ni bosib tursangiz ketma-ket otadi, ushlab sursangiz buriladi ham. Nishon sariq bo‘lsa, shar raqibga to‘g‘rilanadi.
 - Kompyuterda: WASD va ↑↓ yurish, ←→ yoki sichqonchani surish burilish, probel otish.
 - Raqibga **5 marta** bo‘yoq tekkizgan yutadi. 75 soniyada tugamasa, oldindagi yutadi; teng bo‘lsa, birinchi tekkizgan.
