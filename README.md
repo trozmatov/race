@@ -1,6 +1,6 @@
 # 🏁 Juftlik poygasi
 
-Ikki kishilik real vaqtdagi onlayn poyga. Yutqazgan hazil topshiriq bajaradi.
+Ikki kishilik real vaqtdagi onlayn poyga. Yutqazgan hazil shart bajaradi.
 
 - **Frontend:** Vite, oddiy JavaScript, HTML5 Canvas (rasm va ovozlar kod bilan yaratiladi)
 - **Backend:** Node.js, Express, Socket.io. Baza yo‘q, xonalar xotirada
@@ -41,6 +41,20 @@ Yo‘lda to‘siq yo‘q: ikki mashina marraga kim birinchi yetishini hal qiladi
 
 **Kompyuter bilan poyga:** raqib yutsangiz kuchayadi, yutqazsangiz yengillashadi.
 
+### Shart
+
+| Farq | Shart |
+|---|---|
+| 1 soniyadan kam | yengil |
+| 1–4 soniya | o‘rtacha |
+| 4 soniyadan ko‘p yoki marraga yetmagan | og‘ir |
+
+1. G‘olib uchta yopiq kartadan birini ochadi yoki shartni o‘zi yozadi.
+2. Yutqazgan **Boshladim** ni bosadi (taymer ketadi) yoki **Ikki karra yoki hech narsa** deb revansh so‘raydi: yutsa shart bekor, yutqazsa yana bitta qo‘shiladi. Ketma-ket ko‘pi bilan 2 marta, g‘olib rad etishi mumkin.
+3. G‘olib **Bajarildi** yoki **Qayta** (ko‘pi bilan 2 marta) ni bosadi. Istalgan payt **Kechirdim** desa ham bo‘ladi.
+
+Shart hal bo‘lmaguncha oddiy yangi poyga boshlanmaydi.
+
 ## Fayllar
 
 ```
@@ -53,11 +67,13 @@ server/
   index.js         ishga tushirish (PORT, 0.0.0.0)
   app.js           Express va Socket.io hodisalari
   room.js          xona, sanoq, g‘olib, hisob, qayta ulanish
-  tasks.js         hazil topshiriqlar (yangisini shu yerga qo‘shing)
+  forfeit.js       shart bosqichlari: karta, tavakkal, taymer, tasdiq
+  tasks.js         shartlar ro‘yxati (yangisini shu yerga qo‘shing)
 client/
   index.html
   src/main.js      ekranlar va tarmoqni bog‘laydi
   src/ui.js        kirish, xona, natija ekranlari
+  src/forfeit.js   natija ekranidagi shart bloki
   src/race.js      bitta poyga
   src/peer.js      sherik harakatini silliqlash (interpolatsiya)
   src/render.js    yo‘l va mashinalarni chizish

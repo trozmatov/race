@@ -2,6 +2,7 @@ import '@fontsource/russo-one/latin.css';
 import './style.css';
 import { COUNTDOWN_MS } from '../../shared/constants.js';
 import { isMuted, sound, toggleMute, unlockAudio } from './audio.js';
+import { freezeForfeit, initForfeit } from './forfeit.js';
 import { hud } from './hud.js';
 import { lockPage } from './input.js';
 import { request, serverNow, session, socket, syncClock } from './net.js';
@@ -96,6 +97,7 @@ function startOnline(info) {
       paintBanner();
     },
   });
+  if (info.staked && !info.you) hud.toast('Ikki karra yoki hech narsa!');
   if (info.finished !== null) race.car.finishTime = info.finished / 1000;
   if (info.peer) race.motion.push(info.peer);
   paintBanner();
@@ -126,7 +128,15 @@ function paintBanner() {
 // --- Xona ---
 
 function applyState(state) {
+  const before = room?.forfeit?.stage;
+  const now = state.forfeit?.stage;
   room = state;
+  if (result && before && now && before !== now) {
+    if (now === 'done') {
+      sound.finish();
+      renderer.effects.confetti(renderer.w, renderer.h);
+    } else sound.pickup();
+  }
   if (state.phase === 'lobby') {
     paintLobby(state, myId);
   } else if (state.phase === 'result' && result) {
@@ -213,6 +223,8 @@ socket.on('peer:left', ({ name, reason, wasRacing }) => {
   notice('lobby-notice', text);
   if (result) { // topshiriqni o'qib ulgursin: natija ekranida qoldiramiz
     result = null;
+    freezeForfeit();
+    $('btn-again').hidden = false;
     notice('result-notice', text);
     $('btn-again').disabled = false;
     $('btn-again').textContent = 'Xonaga qaytish';
@@ -335,6 +347,7 @@ document.addEventListener('visibilitychange', () => {
 
 lockPage();
 initHome();
+initForfeit();
 paintMute(isMuted());
 const inviteCode = new URLSearchParams(location.search).get('xona');
 if (/^\d{4}$/.test(inviteCode ?? '')) {

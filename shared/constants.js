@@ -39,3 +39,4 @@ const CONTRAST = {
 export const freeColor = (wanted, taken) => (wanted === taken ? CONTRAST[wanted] : wanted);
 
 export const NAME_MAX = 14;
+export const TASK_MAX = 100; // g'olib o'zi yozadigan shart uzunligi

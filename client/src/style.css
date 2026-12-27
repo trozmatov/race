@@ -110,11 +110,33 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 
 /* Natija */
 #result-title { font: 400 32px/1.1 var(--display); text-align: center; color: var(--yellow); overflow-wrap: anywhere; }
-.score { text-align: center; color: var(--muted); font-size: 14px; }
-.score strong { display: block; font: 400 44px/1.1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.score { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 15px; }
+.score strong { font: 400 32px/1.1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
 .task { background: var(--yellow); color: #14120a; border-radius: 14px; padding: 14px 16px; }
 .task span { font-size: 14px; font-weight: 600; }
 .task p { font-size: 20px; line-height: 1.3; font-weight: 700; margin-top: 2px; overflow-wrap: anywhere; }
+
+.task.off { background: #2a3859; color: var(--muted); }
+.task.off p { font-size: 16px; font-weight: 600; }
+.forfeit { display: grid; gap: 12px; }
+.ff-rule { text-align: center; color: var(--yellow); font-weight: 700; }
+.ff-head { text-align: center; font-weight: 600; overflow-wrap: anywhere; }
+.ff-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ff-cards button {
+  height: 118px; border: 3px solid var(--text); border-radius: 14px; font: 400 48px/1 var(--display); color: var(--text);
+  background: repeating-linear-gradient(45deg, #1f5f8a 0 10px, #184b70 10px 20px);
+  transition: transform .1s;
+}
+.ff-cards button:active:enabled { transform: translateY(-6px); }
+.ff-cards button:disabled { opacity: .6; cursor: default; }
+.ff-form, .ff-actions { display: grid; gap: 10px; }
+.ff-actions { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.ff-actions .green, .ff-actions .blue, .ff-actions .plain:only-child, .ff-actions .green + .plain:last-child { grid-column: 1 / -1; }
+.ff-actions:empty { display: none; }
+.ff-timer { text-align: center; }
+.ff-timer b { font: 400 40px/1.1 var(--display); color: var(--green); font-variant-numeric: tabular-nums; }
+.ff-timer i { display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.ff-timer i::before { content: ""; display: block; height: 100%; background: var(--green); transform-origin: left; transform: scaleX(var(--p, 1)); }
 
 /* Poyga */
 #screen-race { position: absolute; inset: 0; pointer-events: none; }

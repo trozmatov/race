@@ -67,6 +67,7 @@
         <li>Burilishda <b>yashil yo‘lak</b> tezroq.</li>
         <li>Raqib <b>orqasidan</b> yuring: tezlashasiz, nitro to‘ladi.</li>
         <li>«KETDIK!» chiqqan zahoti NITRO bossangiz, <b>zo‘r start</b>.</li>
+        <li>Farq qancha katta bo‘lsa, yutqazganning <b>sharti shuncha og‘ir</b>.</li>
       </ul>
       <button class="btn plain" data-leave>Xonadan chiqish</button>
     </section>
@@ -98,7 +99,22 @@
       <h2 id="result-title"></h2>
       <div class="players" id="result-times"></div>
       <div class="score" id="result-score"><span>Umumiy hisob</span><strong></strong></div>
-      <div class="task" id="result-task"><span></span><p></p></div>
+      <div class="forfeit" id="forfeit" hidden>
+        <p class="ff-rule" id="ff-rule"></p>
+        <div class="task" id="ff-task"><span id="ff-label"></span><p id="ff-task-text"></p></div>
+        <div class="ff-timer" id="ff-timer" hidden><b></b><i></i></div>
+        <p class="ff-head" id="ff-head" role="status"></p>
+        <div class="ff-cards" id="ff-cards">
+          <button type="button" aria-label="1-karta">?</button>
+          <button type="button" aria-label="2-karta">?</button>
+          <button type="button" aria-label="3-karta">?</button>
+        </div>
+        <form class="ff-form" id="ff-form" hidden>
+          <input id="ff-text" type="text" autocomplete="off" enterkeyhint="send" placeholder="Masalan: menga qo‘shiq ayt!" aria-label="Shart matni">
+          <button type="submit" class="btn yellow">Yuborish</button>
+        </form>
+        <div class="ff-actions" id="ff-actions"></div>
+      </div>
       <p class="notice" id="result-notice" role="status" hidden></p>
       <button class="btn green" id="btn-again">Yana bir bor</button>
       <p class="hint" id="result-hint"></p>

@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { freeColor, MAX_SPEED, TRACK_LENGTH } from '../shared/constants.js';
-import { makeTaskPicker } from './tasks.js';
+import { Forfeit } from './forfeit.js';
+import { Deck } from './tasks.js';
 
 export const DEFAULT_TIMING = {
   countdown: 3500, // sanoqgacha qisqa tayyorgarlik bilan
@@ -23,7 +24,9 @@ export class Room {
     this.phase = 'lobby';
     this.race = null;
     this.result = null;
-    this.pickTask = makeTaskPicker();
+    this.forfeit = null; // oxirgi poyganing sharti
+    this.staked = false; // hozirgi poyga "ikki karra yoki hech narsa"mi
+    this.deck = new Deck();
   }
 
   // --- O'yinchilar ---
@@ -76,7 +79,8 @@ export class Room {
     this.players = this.players.filter((p) => p !== player);
     this.#stopTimers();
     this.phase = 'lobby';
-    this.race = this.result = null;
+    this.race = this.result = this.forfeit = null;
+    this.staked = false;
     if (!this.players.length) return this.onEmpty(this);
     const [rest] = this.players;
     rest.ready = false;
@@ -89,13 +93,24 @@ export class Room {
   // --- Poyga ---
 
   setReady(player, ready) {
-    if (this.phase === 'racing') return;
+    if (this.phase === 'racing' || this.forfeit?.open) return; // avval shart
     player.ready = ready;
     if (this.players.length === 2 && this.players.every((p) => p.ready && p.socket)) this.#startRace();
     this.broadcastState();
   }
 
-  #startRace() {
+  /** Shart bosqichidagi tugmalar. */
+  act(player, data) {
+    if (this.phase !== 'result' || !this.forfeit) return;
+    if (data?.do === 'accept' && !this.players.every((p) => p.socket)) return;
+    const outcome = this.forfeit.act(player, data);
+    if (outcome === 'race') this.#startRace(true);
+    if (outcome) this.broadcastState();
+  }
+
+  #startRace(staked = false) {
+    this.staked = staked;
+    if (!staked) this.forfeit = null;
     const seed = randomInt(2 ** 31);
     this.phase = 'racing';
     this.result = null;
@@ -112,7 +127,7 @@ export class Room {
   raceInfo(player) {
     const peer = this.peerOf(player);
     return {
-      seed: this.race.seed, startAt: this.race.startAt, serverNow: Date.now(),
+      staked: this.staked, seed: this.race.seed, startAt: this.race.startAt, serverNow: Date.now(),
       you: player.state, finished: player.finish, peer: peer?.state ?? null,
     };
   }
@@ -159,18 +174,28 @@ export class Room {
     const time = (p) => p.finish ?? Infinity;
     let winner = null;
     if (time(a) !== time(b)) winner = time(a) < time(b) ? a : b;
-    const loser = winner && this.peerOf(winner);
     if (winner) winner.score++;
+    this.#settle(winner);
     this.phase = 'result';
     this.race = null;
     this.result = {
       winnerId: winner?.id ?? null,
       times: Object.fromEntries(this.players.map((p) => [p.id, p.finish])),
-      task: winner && this.pickTask(loser.name, winner.name),
     };
     for (const p of this.players) if (!p.socket) this.#waitFor(p);
     this.broadcastState();
     this.emit('race:result', this.result);
+  }
+
+  /** Kim qanday shart bajaradi. */
+  #settle(winner) {
+    const stake = this.staked ? this.forfeit : null;
+    this.staked = false;
+    if (!winner) return stake?.resume();
+    if (stake?.loser === winner) return stake.cancel();
+    const loser = this.peerOf(winner);
+    const gapMs = loser.finish === null ? null : loser.finish - winner.finish;
+    this.forfeit = new Forfeit({ winner, loser, gapMs, deck: this.deck, stake });
   }
 
   #stopTimers() {
@@ -187,6 +212,7 @@ export class Room {
   publicState() {
     return {
       code: this.code, phase: this.phase,
+      forfeit: this.phase === 'result' ? this.forfeit?.view() ?? null : null,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, color: p.color, ready: p.ready, score: p.score,
         connected: Boolean(p.socket),

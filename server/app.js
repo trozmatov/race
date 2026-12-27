@@ -118,6 +118,7 @@ export function createApp({ timing } = {}) {
 
     on('room:leave', leave);
     on('ready', (value) => { if (active()) room.setReady(player, value === true); });
+    on('forfeit', (data) => { if (active()) room.act(player, data); });
     on('state', (s) => { if (active()) room.updateState(player, s); });
     on('finish', (ms) => {
       if (active()) room.finish(player, ms);

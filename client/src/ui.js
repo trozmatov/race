@@ -1,5 +1,6 @@
 import { CAR_COLORS } from '../../shared/constants.js';
 import { carSprite, drawAvatar } from './draw.js';
+import { paintForfeit } from './forfeit.js';
 
 export const $ = (id) => document.getElementById(id);
 export const hexOf = (id) => CAR_COLORS.find((c) => c.id === id)?.hex ?? CAR_COLORS[0].hex;
@@ -142,13 +143,10 @@ export function paintResult(state, result, myId) {
   $('result-score').querySelector('span').textContent = `Hisob: ${me.name} – ${peer.name}`;
   $('result-score').querySelector('strong').textContent = `${me.score}:${peer.score}`;
   $('result-score').hidden = false;
-  $('result-task').hidden = !result.task;
-  if (result.task) {
-    $('result-task').querySelector('span').textContent = winner === me ? 'Sherigingizning topshirig‘i' : 'Sizning topshirig‘ingiz';
-    $('result-task').querySelector('p').textContent = result.task;
-  }
   notice('result-notice', peer.connected ? '' : `${peer.name} bilan aloqa uzildi, qaytishini kutyapmiz…`);
   readyButton($('btn-again'), $('result-hint'), me, peer, 'Yana bir bor', '');
+  // Avval shart, keyin yangi poyga
+  $('btn-again').hidden = $('result-hint').hidden = paintForfeit(state.forfeit, state.players, myId);
 }
 
 export function paintSoloResult(me, ms, bot, botMs) {
@@ -157,7 +155,8 @@ export function paintSoloResult(me, ms, bot, botMs) {
   $('result-title').textContent = won ? 'Siz yutdingiz!' : 'Robot yutdi!';
   const cards = [playerCard(me, won ? 'Birinchi' : gap, formatTime(ms), won), playerCard(bot, won ? gap : 'Birinchi', formatTime(botMs), !won)];
   $('result-times').replaceChildren(...(won ? cards : cards.reverse()));
-  $('result-score').hidden = $('result-task').hidden = true;
+  $('result-score').hidden = $('forfeit').hidden = true;
+  $('btn-again').hidden = $('result-hint').hidden = false;
   notice('result-notice', '');
   $('btn-again').disabled = false;
   $('btn-again').classList.remove('waiting');
