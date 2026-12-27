@@ -192,6 +192,7 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 [data-screen="race"] #overlay, [data-screen="duel"] #overlay { display: block; }
 
 /* O'yin turi */
+.games button:first-child { grid-column: 1 / -1; }
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .games button { min-height: 46px; padding: 4px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-weight: 700; font-size: 15px; }
 .games button[aria-pressed="true"] { border-color: var(--yellow); background: #2d2a14; }
@@ -206,7 +207,7 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 }
 .duel-hud .icon { pointer-events: auto; }
 .duel-side { position: relative; flex: 1; min-width: 0; text-shadow: 0 1px 4px #000; }
-.duel-side em { position: absolute; left: 0; top: 40px; font: normal 38px/1 system-ui, sans-serif; }
+.duel-side em { position: absolute; left: 28px; top: 40px; font: normal 38px/1 system-ui, sans-serif; }
 .duel-side.right em { left: auto; right: 0; }
 .duel-side b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .duel-side span { display: flex; gap: 4px; margin-top: 4px; }

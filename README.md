@@ -69,12 +69,15 @@ Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini t
 
 ### Bo‘yoq jangi
 
-Xonada **🎨 Bo‘yoq jangi** tanlansa, poyga o‘rniga qonsiz otishma boshlanadi. Hisob, kubok va shartlar poyga bilan umumiy.
+Xonada **🎨 Bo‘yoq jangi** (katta xarita) yoki **⚡ Tezkor jang** (kichik maydon) tanlansa, poyga o‘rniga qonsiz otishma boshlanadi. Hisob, kubok va shartlar poyga bilan umumiy.
 
 - Birinchi shaxs ko‘rinishi, telefon tik holatda. Ekranning chap tomoni: yurish, ko‘z raqib tomonga o‘zi buriladi. O‘ng tomonni surish: atrofga o‘zingiz qaraysiz, qo‘yib yuborsangiz 0,7 soniyadan keyin yana raqibga buriladi.
 - **OTISH**ni bosib tursangiz ketma-ket otadi, ushlab sursangiz buriladi ham. Nishon sariq bo‘lsa, shar raqibga to‘g‘rilanadi.
 - Kompyuterda: WASD va ↑↓ yurish, ←→ yoki sichqonchani surish burilish, probel otish.
-- Raqibga **5 marta** bo‘yoq tekkizgan yutadi. 75 soniyada tugamasa, oldindagi yutadi; teng bo‘lsa, birinchi tekkizgan.
+- **Katta xaritalar:** Omborxona, Tungi shahar va Qorli maydon, har jangda navbatdagisi. Har birida ichiga kirsa bo‘ladigan bino bor (`shared/duel.js`, `BIG.maps`; ko‘rinishi `client/src/duelview.js`, `LOOKS`). 7 tegish, 2 daqiqa. Shar 80 birlikdan uzoqqa uchmaydi. Bo‘yoq tekkan o‘yinchi raqibdan eng uzoq joyga qaytadi.
+- **Mini-xarita:** raqib faqat ko‘ringanda yoki otganda chiqadi.
+- **Bonuslar:** markazda qalqon (bitta sharni qaytaradi) va uch tomonga otish (5 marta) navbat bilan chiqadi.
+- **Tezkor jang:** raqibga **5 marta** bo‘yoq tekkizgan yutadi. 75 soniyada tugamasa, oldindagi yutadi; teng bo‘lsa, birinchi tekkizgan.
 - 4 ta shar bor, vaqt bilan to‘ladi. Qutilar 3 zarbada sinadi, devor sinmaydi.
 - Tegishni server hal qiladi (`shared/duel.js`). Robot bilan o‘ynaganda xuddi shu kod brauzerda ishlaydi.
 

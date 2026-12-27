@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aim, aimCone, ARENA, BALL_SPEED, BODY, buildArena, Duel, HITS_TO_WIN, Magazine, move, RUN_SPEED, SAFE_TIME, SPAWN } from '../shared/duel.js';
+import { aim, aimCone, BALL_SPEED, BODY, BONUS_GAP, buildArena, Duel, firstBlock, HITS_TO_WIN, Magazine, MODES, move, RUN_SPEED, SAFE_TIME, touches, TRIPLE_SHOTS } from '../shared/duel.js';
 import { DuelBot } from '../shared/duelbot.js';
 import { makeRandom } from '../shared/track.js';
 
@@ -8,7 +8,7 @@ import { makeRandom } from '../shared/track.js';
 function open() {
   const events = [];
   const duel = new Duel(1, { onEvent: (e) => events.push(e) });
-  duel.blocks = [];
+  duel.arena.blocks = [];
   return { duel, events };
 }
 
@@ -20,27 +20,91 @@ function hitOnce(duel, t) {
   return end;
 }
 
-test('maydon: ikkala tomonga teng, boshlanish joyi ochiq', () => {
+test('maydonlar: ikkala tomonga teng, boshlanish joyi ochiq', () => {
   for (let seed = 0; seed < 40; seed++) {
-    const blocks = buildArena(seed);
-    const key = (b) => [b.x, b.y, b.w, b.h, b.hp].join();
-    const all = new Set(blocks.map(key));
-    for (const b of blocks) assert.ok(all.has(key({ ...b, x: ARENA.w - b.x - b.w, y: ARENA.h - b.y - b.h })), key(b));
-    for (const s of SPAWN) {
-      const p = { ...s };
-      move(p, 1, 0, 0.1, blocks);
-      assert.ok(p.x > s.x);
+    for (const mode of ['tezkor', 'boyoq']) {
+      const arena = buildArena(seed, mode, seed);
+      const key = (b) => [b.x, b.y, b.w, b.h, b.hp].join();
+      const all = new Set(arena.blocks.map(key));
+      const x = (b) => (arena.big ? b.x : arena.w - b.x - b.w); // katta xarita ko'zgudagi aks, kichigi burilgan
+      for (const b of arena.blocks) assert.ok(all.has(key({ ...b, x: x(b), y: arena.h - b.y - b.h })), key(b));
+      for (const s of arena.spawn) {
+        const p = { ...s };
+        move(p, 1, 0, 0.1, arena);
+        assert.ok(p.x > s.x);
+      }
     }
   }
 });
 
+for (const map of MODES.boyoq.maps.keys()) test(`katta xarita ${map + 1}: har joyga yetsa bo‘ladi, boshlanishda raqib ko‘rinmaydi`, () => {
+  const arena = buildArena(1, 'boyoq', map);
+  assert.ok(firstBlock(...arena.spawn, arena.blocks));
+  const free = (x, y) => x >= BODY && y >= BODY && x <= arena.w - BODY && y <= arena.h - BODY && !arena.blocks.some((b) => touches(b, x, y, BODY));
+  const seen = new Set(), queue = [arena.spawn[0]];
+  for (const { x, y } of queue) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const p = { x: x + dx, y: y + dy }, key = `${p.x},${p.y}`;
+      if (seen.has(key) || !free(p.x, p.y)) continue;
+      seen.add(key);
+      queue.push(p);
+    }
+  }
+  let all = 0;
+  for (let x = 0; x <= arena.w; x++) for (let y = 0; y <= arena.h; y++) all += free(x, y);
+  assert.equal(seen.size, all);
+  for (const { x, y } of [arena.spawn[1], arena.bonus, ...arena.back.map(([x, y]) => ({ x, y }))]) assert.ok(seen.has(`${x},${y}`));
+});
+
+test('bonuslar: birinchi yetgan oladi, qalqon bitta sharni qaytaradi, uch tomonga otish tugaydi', () => {
+  const events = [];
+  const duel = new Duel(1, { mode: 'boyoq', onEvent: (e) => events.push(e) });
+  duel.arena.blocks = [];
+  duel.arena.range = Infinity;
+  const { x, y } = duel.arena.bonus;
+  duel.report(0, { t: 6, x, y: y + 5 }, 6);
+  duel.advance(7.9);
+  assert.equal(events.length, 0); // hali chiqmagan
+  duel.advance(8.1);
+  assert.deepEqual([events[0].type, events[0].side, events[0].kind, duel.players[0].shield], ['bonus', 0, 'shield', true]);
+  duel.fire(1, { t: 9, dx: 0, dy: 1 }, 9);
+  duel.advance(11);
+  assert.deepEqual([duel.players[1].hits, duel.players[0].shield], [0, false]);
+  assert.ok(events.some((e) => e.type === 'block' && e.side === 0));
+  duel.fire(1, { t: 12, dx: 0, dy: 1 }, 12);
+  duel.advance(14);
+  assert.equal(duel.players[1].hits, 1);
+  const { to } = events.at(-1); // bo'yoq tekkach raqibdan uzoqqa qaytadi, eski joydan kelgan xabar o'tmaydi
+  assert.ok(Math.hypot(to.x - 75, to.y - 12) > 150);
+  assert.equal(duel.report(0, { t: 14, x, y: y + 5 }, 14), false);
+  assert.equal(duel.report(0, { t: 14.1, x: to.x, y: to.y }, 14.1), true);
+  duel.report(0, { t: 20, x, y }, 20);
+  duel.advance(8.1 + BONUS_GAP + 0.1);
+  assert.equal(duel.players[0].triple, TRIPLE_SHOTS);
+  for (let i = 0; i <= TRIPLE_SHOTS; i++) {
+    events.length = 0;
+    duel.fire(0, { t: 30 + i * 3, dx: 1, dy: 0 }, 30 + i * 3);
+    assert.equal(events.filter((e) => e.type === 'shot').length, i < TRIPLE_SHOTS ? 3 : 1);
+  }
+});
+
+test('katta xaritada shar uzoqqa uchmaydi', () => {
+  const duel = new Duel(1, { mode: 'boyoq' });
+  duel.arena.blocks = [];
+  duel.fire(0, { t: 1, dx: 0, dy: -1 }, 1); // raqib 192 birlik narida
+  duel.advance(1.6);
+  assert.equal(duel.balls.length, 1);
+  duel.advance(4);
+  assert.deepEqual([duel.balls.length, duel.players[0].hits], [0, 0]);
+});
+
 test('yurish: devordan o‘tmaydi va maydondan chiqmaydi', () => {
-  const wall = [{ id: 0, x: 40, y: 60, w: 20, h: 6, hp: Infinity }];
+  const wall = { w: 100, h: 130, blocks: [{ id: 0, x: 40, y: 60, w: 20, h: 6, hp: Infinity }] };
   const p = { x: 50, y: 100 };
   for (let i = 0; i < 300; i++) move(p, 0, -1, 1 / 60, wall);
   assert.ok(p.y >= 66 + BODY - 0.6, String(p.y));
   for (let i = 0; i < 600; i++) move(p, 1, 1, 1 / 60, wall);
-  assert.deepEqual([p.x, p.y], [ARENA.w - BODY, ARENA.h - BODY]);
+  assert.deepEqual([p.x, p.y], [100 - BODY, 130 - BODY]);
 });
 
 test('tegish: ochko, daxlsizlik va g‘alaba', () => {
@@ -59,7 +123,7 @@ test('tegish: ochko, daxlsizlik va g‘alaba', () => {
 
 test('chap berish: yo‘ldan chiqqan qutuladi, xabari kechiksa ham', () => {
   const duel = new Duel(1, { lag: 0.1 });
-  duel.blocks = [];
+  duel.arena.blocks = [];
   duel.fire(0, { t: 1, dx: 0, dy: -1 }, 1);
   for (let t = 1; t < 2.5; t += 1 / 30) {
     duel.advance(t);
@@ -71,7 +135,7 @@ test('chap berish: yo‘ldan chiqqan qutuladi, xabari kechiksa ham', () => {
 
 test('quti sinadi, devor sinmaydi', () => {
   const { duel } = open();
-  duel.blocks = [{ id: 0, x: 40, y: 60, w: 20, h: 6, hp: 3 }];
+  duel.arena.blocks = [{ id: 0, x: 40, y: 60, w: 20, h: 6, hp: 3 }];
   for (let i = 0; i < 3; i++) hitOnce(duel, 1 + i * 3);
   assert.equal(duel.blocks[0].hp, 0);
   assert.equal(duel.players[0].hits, 0);
@@ -113,16 +177,16 @@ test('vaqt tugasa: oldindagi yutadi, teng bo‘lsa durang', () => {
 test('nishon: yaqinda kengroq, uzoqda ham barmoq bilan ushlasa bo‘ladi', () => {
   assert.ok(aimCone(15) > aimCone(60));
   assert.ok(aimCone(120) >= 0.07 && aimCone(5) <= 0.3);
-  const { dx, dy } = aim({ x: 50, y: 100 }, { x: 50, y: 20, vx: 20, vy: 0 });
+  const { dx, dy } = aim({ x: 50, y: 100 }, { x: 50, y: 20, vx: 20, vy: 0 }, { w: 100, h: 130 });
   assert.ok(dx > 0.05 && dy < -0.9); // yurayotgan raqibning oldiga otadi
 });
 
 test('robotlar: jang tugaydi, tomonlar teng, kuchlisi ko‘proq yutadi', (t) => {
-  const run = (a, b, n) => {
+  const run = (a, b, n, mode) => {
     let wins = 0, time = 0;
     for (let s = 0; s < n; s++) {
       const rnd = makeRandom(s * 77 + 5);
-      const duel = new Duel(s * 13 + 1);
+      const duel = new Duel(s * 13 + 1, { mode, map: mode && s >> 1 });
       const bots = [new DuelBot(duel, 0, a, rnd), new DuelBot(duel, 1, b, rnd)];
       if (s % 2) bots.reverse();
       let now = 0;
@@ -140,4 +204,8 @@ test('robotlar: jang tugaydi, tomonlar teng, kuchlisi ko‘proq yutadi', (t) => 
   t.diagnostic(`teng: pastdagi ${Math.round(even.share * 100)}%, ${even.time.toFixed(1)} s; kuchli: ${Math.round(strong.share * 100)}%`);
   assert.ok(even.share > 0.4 && even.share < 0.6);
   assert.ok(strong.share > 0.62);
+  const big = run(0.7, 0.7, 120, 'boyoq'), better = run(1, 0.3, 60, 'boyoq');
+  t.diagnostic(`katta xarita: pastdagi ${Math.round(big.share * 100)}%, ${big.time.toFixed(1)} s; kuchli: ${Math.round(better.share * 100)}%`);
+  assert.ok(big.share > 0.35 && big.share < 0.65);
+  assert.ok(better.share > 0.62);
 });

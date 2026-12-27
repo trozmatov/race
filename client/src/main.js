@@ -77,6 +77,7 @@ function finale(times, reveal) {
 
 /** Kompyuter raqib: mahorati sizning oxirgi natijangizga moslashadi. */
 let botSkill = 0.55;
+let soloMap = Math.floor(Math.random() * 1000);
 let soloTheme = Math.floor(Math.random() * THEMES.length);
 let soloTitles = [];
 let duelSkill = 0.2;
@@ -89,7 +90,7 @@ function startSolo() {
     id: 'bot', name: 'Robot', color: profile.color === 'yashil' ? 'olov' : 'yashil',
     car: CARS[Math.floor(Math.random() * CARS.length)].id,
   };
-  if (soloGame === 'boyoq') return soloDuel(rival);
+  if (soloGame !== 'poyga') return soloDuel(rival);
   show('race');
   race = new Race({
     renderer, hud, seed: Math.floor(Math.random() * 2 ** 31), startAt: Date.now() + COUNTDOWN_MS,
@@ -130,7 +131,7 @@ function celebrate(won) {
 function soloDuel(rival) {
   show('duel');
   const game = race = new DuelGame({
-    renderer, hud, seed: Math.floor(Math.random() * 2 ** 31), side: 0, startAt: Date.now() + COUNTDOWN_MS,
+    renderer, hud, mode: soloGame, map: ++soloMap, seed: Math.floor(Math.random() * 2 ** 31), side: 0, startAt: Date.now() + COUNTDOWN_MS,
     clock: () => Date.now(), me: toRacer(profile), peer: toRacer(rival), bot: duelSkill,
     onEnd: (winner) => setTimeout(() => {
       if (race !== game) return;
@@ -151,7 +152,7 @@ function soloDuel(rival) {
 function startDuel(info, me, peer) {
   show('duel');
   race = new DuelGame({
-    renderer, hud, seed: info.seed, side: info.side, startAt: info.startAt, clock: serverNow, resume: info.duel,
+    renderer, hud, mode: info.game, map: info.map, seed: info.seed, side: info.side, startAt: info.startAt, clock: serverNow, resume: info.duel,
     me: toRacer(me), peer: toRacer(peer),
     onMove: (s) => { if (socket.connected) socket.volatile.emit('duel:move', s); },
     onFire: (s) => { if (socket.connected) socket.emit('duel:fire', s); },
@@ -169,7 +170,7 @@ function startOnline(info) {
   const me = room.players.find((p) => p.id === myId);
   const peer = room.players.find((p) => p.id !== myId);
   if (!me || !peer) return;
-  if (info.game === 'boyoq') return startDuel(info, me, peer);
+  if (info.game !== 'poyga') return startDuel(info, me, peer);
   show('race');
   race = new Race({
     renderer, hud, seed: info.seed, theme: THEMES[info.theme], startAt: info.startAt, clock: serverNow,

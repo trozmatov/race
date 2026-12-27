@@ -54,7 +54,8 @@ export const freeColor = (wanted, taken) => (wanted === taken ? CONTRAST[wanted]
 
 export const GAMES = [
   { id: 'poyga', name: 'Poyga', icon: '🏎️' },
-  { id: 'boyoq', name: 'Bo‘yoq jangi', icon: '🎨' },
+  { id: 'boyoq', name: 'Bo‘yoq jangi', icon: '🎨' }, // katta xarita
+  { id: 'tezkor', name: 'Tezkor jang', icon: '⚡' }, // kichik maydonlar
 ];
 export const CUP_WINS = 3; // kubok uchun g'alabalar soni
 export const PHOTO_FINISH_MS = 400; // farq shundan kam bo'lsa, marra sekin ko'rsatiladi

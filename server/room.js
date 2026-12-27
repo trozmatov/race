@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { CUP_WINS, freeColor, GAMES, MAX_SPEED, REACT_GAP, REACTIONS, THEMES, TRACK_LENGTH } from '../shared/constants.js';
-import { Duel } from '../shared/duel.js';
+import { Duel, MODES } from '../shared/duel.js';
 import { cleanStats, duelTitles, pickTitles } from '../shared/titles.js';
 import { Forfeit } from './forfeit.js';
 import { Deck } from './tasks.js';
@@ -34,6 +34,7 @@ export class Room {
     this.staked = false; // hozirgi poyga "ikki karra yoki hech narsa"mi
     this.cupOver = false; // oxirgi poyga kubokni hal qildi
     this.theme = randomInt(THEMES.length);
+    this.map = randomInt(1000); // jang xaritasi: har safar keyingisi
     this.deck = new Deck();
   }
 
@@ -146,7 +147,7 @@ export class Room {
       if (this.cupOver) p.score = 0;
     }
     this.cupOver = false;
-    if (this.game === 'boyoq') this.#startDuel();
+    if (MODES[this.game]) this.#startDuel();
     // Faqat ikkala holat ham tozalangach yuboramiz: aks holda eski masofa ketib qoladi.
     for (const p of this.players) p.socket.emit('race:start', this.raceInfo(p));
     if (!this.race.duel) this.limitTimer = setTimeout(() => this.#endRace(), this.timing.countdown + this.timing.raceLimit).unref();
@@ -156,7 +157,7 @@ export class Room {
     const peer = this.peerOf(player);
     const { duel } = this.race;
     return {
-      game: this.game, side: this.players.indexOf(player),
+      game: this.game, side: this.players.indexOf(player), map: this.map,
       duel: duel && this.#elapsed > 0 ? duel.snapshot() : null,
       staked: this.staked, theme: this.race.theme, seed: this.race.seed, startAt: this.race.startAt, serverNow: Date.now(),
       you: player.state, finished: player.finish, peer: peer?.state ?? null,
@@ -164,7 +165,9 @@ export class Room {
   }
 
   #startDuel() {
+    this.map++;
     const duel = new Duel(this.race.seed, {
+      mode: this.game, map: this.map,
       lag: this.timing.duelLag / 1000,
       onEvent: (e) => {
         this.emit('duel:event', e);

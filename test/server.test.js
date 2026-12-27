@@ -413,17 +413,17 @@ test('bo‘yoq jangi: tanlash, otish, natija, kubok hisobi umumiy', async (t) =>
   const env = await setup(t, { duelEnd: 20 });
   const { a, b, ra, rb, code } = await pair(env);
   a.emit('ready', true);
-  b.emit('game', 'boyoq');
+  b.emit('game', 'tezkor');
   b.emit('game', 'shaxmat');
   await sleep(40);
-  assert.equal(a.state.game, 'boyoq');
+  assert.equal(a.state.game, 'tezkor');
   assert.equal(a.state.players[0].ready, false); // o'yin almashdi: qaytadan rozilik kerak
   const [sa, sb] = await begin(a, b);
-  assert.deepEqual([sa.game, sa.side, sb.side, sa.duel], ['boyoq', 0, 1, null]);
+  assert.deepEqual([sa.game, sa.side, sb.side, sa.duel], ['tezkor', 0, 1, null]);
   a.emit('game', 'poyga');
   rewind(env.srv, code, 5);
   const room = env.srv.rooms.get(code);
-  room.race.duel.blocks = [];
+  room.race.duel.arena.blocks = [];
 
   const moved = once(b, 'duel:peer');
   a.emit('duel:move', { t: 1, x: 50, y: 119, a: 0.5 });
@@ -442,13 +442,13 @@ test('bo‘yoq jangi: tanlash, otish, natija, kubok hisobi umumiy', async (t) =>
   assert.equal(r.winnerId, ra.id);
   assert.deepEqual(r.hits, { [ra.id]: 5, [rb.id]: 0 });
   assert.equal(b.state.forfeit.level, 'orta');
-  assert.deepEqual([b.state.game, b.state.players.map((p) => p.score)], ['boyoq', [1, 0]]);
+  assert.deepEqual([b.state.game, b.state.players.map((p) => p.score)], ['tezkor', [1, 0]]);
 });
 
 test('bo‘yoq jangi: uzilgan o‘yinchi hisob va joyi bilan qaytadi', async (t) => {
   const env = await setup(t);
   const { a, b, ra, code } = await pair(env);
-  a.emit('game', 'boyoq');
+  a.emit('game', 'tezkor');
   await sleep(30);
   await begin(a, b);
   rewind(env.srv, code, 5);
@@ -459,6 +459,6 @@ test('bo‘yoq jangi: uzilgan o‘yinchi hisob va joyi bilan qaytadi', async (t)
   a.disconnect();
   const c = await env.client();
   const back = await c.ask('room:rejoin', { code, token: ra.token });
-  assert.equal(back.race.game, 'boyoq');
+  assert.equal(back.race.game, 'tezkor');
   assert.deepEqual([back.race.duel.hits, back.race.duel.at[0].y], [[0, 2], 118]);
 });

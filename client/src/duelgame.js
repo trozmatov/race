@@ -1,6 +1,6 @@
 import { REACT_GAP, REACTIONS } from '../../shared/constants.js';
 import {
-  AMMO, aim, aimCone, BALL, BODY, buildArena, Duel, DUEL_TIME, firstBlock, flyBall, HITS_TO_WIN, ballAt, Magazine, move, SPAWN,
+  AMMO, aim, aimCone, BALL, ballAt, BODY, BONUS_FIRST, buildArena, Duel, firstBlock, flyBall, Magazine, move, spread, TRIPLE_SHOTS,
 } from '../../shared/duel.js';
 import { DuelBot } from '../../shared/duelbot.js';
 import { sound } from './audio.js';
@@ -14,6 +14,7 @@ const TURN = 0.0095; // radian / piksel
 const AUTO_TURN = 2.8; // radian/s: ko'z raqibga o'zi buriladigan eng katta tezlik
 const AUTO_WAIT = 0.7; // soniya: o'zi qaragandan keyin avtomatik burilish shuncha kutadi
 const KEY_TURN = 2.4; // radian/s, klaviaturada
+const SPOT_TIME = 1.6; // soniya: otgan raqib mini-xaritada shuncha ko'rinib turadi
 const PEER_DELAY = 0.1; // sherik harakatini silliqlash zaxirasi
 
 /**
@@ -21,14 +22,19 @@ const PEER_DELAY = 0.1; // sherik harakatini silliqlash zaxirasi
  * onlaynda hakam serverda, robot bilan o'ynaganda shu yerda (host).
  */
 export class DuelGame {
-  /** o: { renderer, hud, seed, side, startAt, clock, me, peer, bot, resume, onMove, onFire, onReact, onEnd } */
+  /** o: { renderer, hud, mode, map, seed, side, startAt, clock, me, peer, bot, resume, onMove, onFire, onReact, onEnd } */
   constructor(o) {
     Object.assign(this, o);
-    this.blocks = buildArena(o.seed);
-    this.pos = { ...SPAWN[o.side] };
+    this.arena = buildArena(o.seed, o.mode, o.map);
+    this.pos = { ...this.arena.spawn[o.side] };
     this.yaw = o.side ? Math.PI : 0; // 0: maydon tepasiga qaraydi
     this.sees = this.locked = false;
-    this.theirs = { ...SPAWN[1 - o.side], vx: 0, vy: 0 };
+    this.theirs = { ...this.arena.spawn[1 - o.side], vx: 0, vy: 0 };
+    this.known = !this.arena.big; // raqib mini-xaritada chiqadimi: ko'rinib turibdi yoki hozirgina otdi
+    this.shotAt = this.sawAt = -9;
+    this.shield = [false, false];
+    this.triple = [0, 0];
+    this.bonus = this.arena.bonus ? { kind: null, at: BONUS_FIRST } : null;
     this.path = [];
     this.magazine = new Magazine();
     this.balls = [];
@@ -42,7 +48,8 @@ export class DuelGame {
     this.reactedAt = 0;
     this.lastCount = null;
     if (o.bot) {
-      this.host = new Duel(o.seed, { onEvent: (e) => this.onEvent(e) });
+      this.host = new Duel(o.seed, { mode: o.mode, map: o.map, onEvent: (e) => this.onEvent(e) });
+      this.bonus = this.host.bonus;
       this.robot = new DuelBot(this.host, 1 - o.side, o.bot);
     }
     if (o.resume) this.#resume(o.resume);
@@ -51,6 +58,7 @@ export class DuelGame {
     this.view = new DuelView(this.renderer, this);
     this.hud.start(this.me, null);
     this.#paintHud();
+    if (this.arena.name && this.time < 0) this.hud.toast(`Xarita: ${this.arena.name}`);
     if (!this.view.ok) this.hud.banner('Brauzeringiz 3D ni ko‘rsata olmaydi, yangilab ko‘ring.');
     this.stopInput = listenDuel(this.renderer.canvas, this.input, {
       onLook: (dx) => this.turn(dx * TURN), onReact: (i) => this.react(i), onFire: () => { if (!this.over && this.time > 0 && this.magazine.count(this.time) < 1) sound.empty(); },
@@ -63,16 +71,21 @@ export class DuelGame {
     this.stopInput();
   }
 
+  get blocks() {
+    return this.arena.blocks;
+  }
+
   get time() {
     return (this.clock() - this.startAt) / 1000;
   }
 
-  #resume({ hits, at, blocks, safe, ammo }) {
+  #resume({ hits, at, blocks, safe, ammo, shield, triple, bonus }) {
+    Object.assign(this, { shield, triple, bonus });
     this.hits = hits;
     this.safe = safe;
     this.pos = { x: at[this.side].x, y: at[this.side].y };
     this.path = [at[1 - this.side]];
-    this.yaw = this.#bearing(this.path[0]);
+    this.yaw = this.#bearing(this.arena.big ? this.arena.bonus : this.path[0]);
     Object.assign(this.magazine, ammo[this.side]);
     for (const [id, hp] of blocks) this.blocks[id].hp = hp;
   }
@@ -102,13 +115,19 @@ export class DuelGame {
   }
 
   /** Raqib nishondami. Nishonda bo'lsa, u yursa ko'z ham unga biroz ergashadi. */
-  #sight() {
+  #sight(t) {
     const { pos, theirs } = this;
     const at = this.#bearing(theirs);
     const off = Math.atan2(Math.sin(at - this.yaw), Math.cos(at - this.yaw));
     const was = this.locked && this.lastBearing;
     this.sees = !firstBlock(pos, theirs, this.blocks);
-    this.locked = this.sees && Math.abs(off) < aimCone(Math.hypot(theirs.x - pos.x, theirs.y - pos.y));
+    const dist = Math.hypot(theirs.x - pos.x, theirs.y - pos.y);
+    this.locked = this.sees && dist < (this.arena.range ?? Infinity) && Math.abs(off) < aimCone(dist);
+    if (this.arena.big) {
+      const heard = t - this.shotAt < SPOT_TIME;
+      if (this.sees && (Math.abs(off) < 1.1 || dist < 22 || heard)) this.sawAt = t;
+      this.known = heard || t - this.sawAt < 0.4;
+    }
     if (this.locked && was !== false) this.yaw += Math.atan2(Math.sin(at - was), Math.cos(at - was)) * 0.55;
     this.lastBearing = at;
   }
@@ -127,7 +146,7 @@ export class DuelGame {
       let i = path.length - 1;
       while (i > 0 && path[i].t > time) i--;
       const a = path[i], b = path[i + 1];
-      if (!a) return SPAWN[1 - this.side];
+      if (!a) return this.arena.spawn[1 - this.side];
       if (!b || time <= a.t) return a;
       const k = (time - a.t) / (b.t - a.t);
       return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
@@ -173,12 +192,34 @@ export class DuelGame {
 
   onEvent(e) {
     if (e.type === 'shot') {
-      const mine = e.side === this.side && this.balls.find((b) => b.n === e.n && b.side === e.side);
+      this.triple[e.side] = e.triple;
+      const mine = e.side === this.side && this.balls.find((b) => b.n === e.n && b.k === e.k && b.side === e.side);
       if (mine) mine.id = e.id;
-      else if (e.side !== this.side) {
-        this.balls.push({ ...e, at: e.t });
+      else if (e.side !== this.side || e.k) this.balls.push({ ...e, at: e.t }); // e.k: bonus bizga hozirgina yetgan
+      if (e.side !== this.side && !e.k) {
+        this.shotAt = this.time;
         sound.shoot(0.5);
       }
+    } else if (e.type === 'bonus') {
+      const mine = e.side === this.side;
+      this.bonus = e.next;
+      if (e.kind === 'shield') this.shield[e.side] = true;
+      else this.triple[e.side] = TRIPLE_SHOTS;
+      const { x, y } = this.arena.bonus;
+      this.view.burst(x, y, ['#ffe14a', '#ffffff'], 26);
+      const what = e.kind === 'shield' ? 'Qalqon' : 'Uch tomonga otish';
+      this.hud.toast(mine ? `${what} sizda!` : `${what} raqibda!`);
+      if (mine) sound.pickup();
+      else sound.weak();
+      if (mine) buzz('shift');
+    } else if (e.type === 'block') {
+      this.shield[e.side] = false;
+      this.safe[e.side] = e.safe;
+      this.balls = this.balls.filter((b) => b.id !== e.id);
+      const at = e.side === this.side ? this.pos : this.theirs;
+      this.view.burst(at.x, at.y, ['#9fe8ff', '#ffffff'], 26);
+      this.hud.toast(e.side === this.side ? 'Qalqon saqlab qoldi!' : 'Raqibning qalqoni sindi!');
+      sound.crate();
     } else if (e.type === 'crate') {
       const block = this.blocks[e.block];
       block.hp = e.hp;
@@ -202,7 +243,8 @@ export class DuelGame {
         sound.shift();
         buzz('shift');
       }
-      const left = HITS_TO_WIN - Math.max(...e.hits);
+      if (e.to) this.#sendBack(1 - e.side, e.to);
+      const left = this.arena.hits - Math.max(...e.hits);
       if (left === 1) this.hud.toast(e.hits[this.side] >= e.hits[1 - this.side] ? 'Yana bitta kerak!' : 'Ehtiyot bo‘ling: raqibga bitta qoldi!');
       // Robot ham jim turmaydi
       if (this.robot && Math.random() < 0.5) this.showReaction('peer', lost ? 0 : 1);
@@ -218,6 +260,21 @@ export class DuelGame {
     }
   }
 
+  /** Bo'yoq tekkan o'yinchi raqibdan uzoqdagi joyga qaytadi (katta xarita). */
+  #sendBack(side, to) {
+    if (side !== this.side) {
+      this.path = [to];
+      Object.assign(this.theirs, { x: to.x, y: to.y, vx: 0, vy: 0 });
+      this.shotAt = this.sawAt = -9;
+      return;
+    }
+    this.pos = { x: to.x, y: to.y };
+    this.yaw = this.#bearing(this.arena.bonus);
+    this.shotAt = this.sawAt = -9;
+    this.view.jump();
+    this.hud.toast('Bo‘yoq tegdi! Boshqa joydasiz.');
+  }
+
   #color(side) {
     return side === this.side ? this.me.color : this.peer.color;
   }
@@ -227,13 +284,24 @@ export class DuelGame {
   frame(dt) {
     const t = this.time;
     this.#countdown(t);
+    this.#announce(t);
     if (t > 0 && !this.over) this.#play(t, dt);
     this.#trackPeer(Math.max(0, t), dt);
-    this.#sight();
+    this.#sight(t);
     this.ammo = this.magazine.count(Math.max(0, t)) / AMMO;
     this.#paintReactions();
     this.view.draw(dt, t);
     this.#paintClock(t);
+  }
+
+  /** Bonus chiqqanini bir marta aytadi. */
+  #announce(t) {
+    const { bonus } = this;
+    if (!bonus || this.over || t < bonus.at || this.told === bonus.at) return;
+    this.told = bonus.at;
+    if (t - bonus.at > 1) return; // qayta ulanganda eskisi
+    this.hud.toast(bonus.kind === 'shield' ? 'Markazda qalqon!' : 'Markazda bonus!');
+    sound.react();
   }
 
   #play(t, dt) {
@@ -242,7 +310,7 @@ export class DuelGame {
     this.#follow(t, dt);
     if (input.x || input.y) { // joystik ko'z qaragan tomonga nisbatan
       const cos = Math.cos(this.yaw), sin = Math.sin(this.yaw);
-      move(pos, input.x * cos - input.y * sin, input.x * sin + input.y * cos, dt, this.blocks);
+      move(pos, input.x * cos - input.y * sin, input.x * sin + input.y * cos, dt, this.arena);
     }
     if (input.fire) this.#shoot(t);
     if (host) {
@@ -255,11 +323,12 @@ export class DuelGame {
     this.balls = this.balls.filter((ball) => {
       const target = ball.side === this.side ? this.theirs : pos;
       const safe = this.safe[1 - ball.side];
-      const end = flyBall(ball, t, this.blocks, (x, y) => t > safe && Math.hypot(x - target.x, y - target.y) < BODY + BALL);
+      const end = flyBall(ball, t, this.arena, (x, y) => t > safe && Math.hypot(x - target.x, y - target.y) < BODY + BALL);
       if (!end) return true;
       if (end !== 'body') {
         const { x, y } = ballAt(ball, ball.at);
-        this.view.splat(x, y, this.#color(ball.side), end);
+        if (end === 'floor') this.view.floorSplat(x, y, this.#color(ball.side), 1);
+        else this.view.splat(x, y, this.#color(ball.side), end);
       }
       return false;
     });
@@ -267,10 +336,12 @@ export class DuelGame {
 
   #shoot(t) {
     if (!this.magazine.take(t)) return;
-    const { dx, dy } = this.locked ? aim(this.pos, this.theirs) : { dx: Math.sin(this.yaw), dy: -Math.cos(this.yaw) };
+    const { dx, dy } = this.locked ? aim(this.pos, this.theirs, this.arena) : { dx: Math.sin(this.yaw), dy: -Math.cos(this.yaw) };
     this.view.shoot();
     const n = ++this.shots;
-    this.balls.push({ n, side: this.side, x: this.pos.x, y: this.pos.y, dx, dy, t, at: t });
+    const fan = this.triple[this.side] > 0;
+    if (fan) this.triple[this.side]--;
+    for (const [k, dir] of spread(dx, dy, fan)) this.balls.push({ n, k, side: this.side, x: this.pos.x, y: this.pos.y, ...dir, t, at: t });
     sound.shoot();
     const shot = { t: round(t), dx, dy, n };
     if (this.host) {
@@ -297,13 +368,13 @@ export class DuelGame {
       const el = $(`duel-${who}`);
       el.style.setProperty('--c', p.color);
       el.querySelector('b').textContent = who === 'me' ? 'Siz' : p.name;
-      el.querySelector('span').innerHTML = Array.from({ length: HITS_TO_WIN }, (_, i) => `<i${i < this.hits[side] ? ' class="on"' : ''}></i>`).join('');
+      el.querySelector('span').innerHTML = Array.from({ length: this.arena.hits }, (_, i) => `<i${i < this.hits[side] ? ' class="on"' : ''}></i>`).join('');
       el.setAttribute('aria-label', `${who === 'me' ? 'Siz' : p.name}: ${this.hits[side]} ochko`);
     }
   }
 
   #paintClock(t) {
-    const left = Math.ceil(DUEL_TIME - Math.max(0, t));
+    const left = Math.ceil(this.arena.time - Math.max(0, t));
     const text = left > 0 ? String(left) : 'Oltin!';
     const clock = $('duel-clock');
     if (clock.textContent !== text) {

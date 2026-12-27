@@ -1,7 +1,7 @@
 // Kichkina 3D chizgich (WebGL2): faqat to'rtburchaklar, bitta rasm-atlas, tuman. Kutubxonasiz.
 const CELL = 128, INSET = 8, GRID = 4;
-export const TEX = { plain: 0, floor: 1, wall: 2, crate: 3, cracked: 4, splat: 5, ball: 6, fence: 7, shadow: 8 };
-const NEAR = 0.8, FAR = 260;
+export const TEX = { plain: 0, floor: 1, wall: 2, crate: 3, cracked: 4, splat: 5, ball: 6, fence: 7, shadow: 8, container: 9, windows: 10, windows2: 11, snow: 12, ice: 13, log: 14 };
+const NEAR = 0.8, FAR = 300;
 const FLOATS = 9; // x y z u v r g b a
 
 const VERT = `#version 300 es
@@ -16,12 +16,12 @@ void main() {
 }`;
 const FRAG = `#version 300 es
 precision mediump float;
-in vec2 vUv; in vec4 vC; in float vD; uniform sampler2D tex; out vec4 o;
+in vec2 vUv; in vec4 vC; in float vD; uniform sampler2D tex; uniform vec3 fog; out vec4 o;
 void main() {
   vec4 t = texture(tex, vUv);
   float a = t.a * vC.a;
   if (a < .02) discard;
-  vec3 rgb = mix(t.rgb * vC.rgb * vC.a, vec3(.13, .12, .2) * a, clamp((vD - 45.) / 220., 0., .35));
+  vec3 rgb = mix(t.rgb * vC.rgb * vC.a, fog * a, clamp((vD - 45.) / 220., 0., .35));
   o = vec4(rgb, a);
 }`;
 
@@ -106,6 +106,46 @@ function atlas() {
     disc(64, 64, 52);
   });
   cell(TEX.fence, () => { fill('#5b5f6b'); fill('#747987', 0, 0, CELL, 26); fill('#4a4d58', 0, 96, CELL, 32); frame('#3d404a', 11); });
+  cell(TEX.container, () => {
+    fill('#d9dce2');
+    for (let x = 4; x < CELL; x += 20) fill('#aab0ba', x, 0, 9, CELL);
+    frame('#8b919c', 9);
+  });
+  const windows = (lit) => () => { // tungi uy: ba'zi derazalarda chiroq yoniq
+    fill('#222c4d');
+    for (let i = 0; i < 6; i++) {
+      const x = 14 + (i % 2) * 58, y = 10 + Math.floor(i / 2) * 40;
+      fill('#151c36', x - 3, y - 3, 48, 32);
+      fill(lit.includes(i) ? '#ffd98a' : '#34416d', x, y, 42, 26);
+      fill('#151c36', x + 19, y, 4, 26);
+    }
+  };
+  cell(TEX.windows, windows([1, 4]));
+  cell(TEX.windows2, windows([2]));
+  cell(TEX.snow, () => {
+    fill('#e3ecfa');
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = i % 3 ? 'rgba(200,214,238,.5)' : '#ffffff';
+      disc((i * 53) % 128, (i * 89) % 128, i % 3 ? 1.6 : 1.1);
+    }
+  });
+  cell(TEX.ice, () => {
+    fill('#a9c6ea');
+    fill('#bdd6f4', 0, 0, CELL, 64);
+    g.strokeStyle = '#7f9fca';
+    g.lineWidth = 5;
+    g.strokeRect(-8, 0, 72, 64);
+    g.strokeRect(64, 0, 72, 64);
+    g.strokeRect(24, 64, 76, 64);
+    fill('#f1f6ff', 0, 0, CELL, 12);
+  });
+  cell(TEX.log, () => {
+    for (let y = 0; y < CELL; y += 32) {
+      fill('#8c5f3b', 0, y, CELL, 32);
+      fill('#a87749', 0, y + 5, CELL, 9);
+      fill('#54361f', 0, y + 27, CELL, 5);
+    }
+  });
   cell(TEX.shadow, () => {
     const soft = g.createRadialGradient(64, 64, 10, 64, 64, 54);
     soft.addColorStop(0, 'rgba(255,255,255,1)');
@@ -124,7 +164,9 @@ export function rgb(hex) {
 class Scene3D {
   constructor() {
     this.canvas = document.createElement('canvas');
-    this.data = new Float32Array(FLOATS * 6 * 1500);
+    this.fog = [0.13, 0.12, 0.2];
+    this.data = new Float32Array(FLOATS * 6 * 900);
+    this.still = new Float32Array(0); // o'zgarmaydigan qismi: maydon va devorlar
     this.gl = this.canvas.getContext('webgl2', { antialias: true, alpha: true });
     if (!this.gl) return;
     this.canvas.addEventListener('webglcontextlost', (e) => {
@@ -147,13 +189,21 @@ class Scene3D {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
     gl.useProgram(program);
-    this.at = Object.fromEntries(['eye', 'turn', 'lens'].map((n) => [n, gl.getUniformLocation(program, n)]));
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    this.at = Object.fromEntries(['eye', 'turn', 'lens', 'fog'].map((n) => [n, gl.getUniformLocation(program, n)]));
+    const mesh = () => {
+      const m = { vao: gl.createVertexArray(), buffer: gl.createBuffer() };
+      gl.bindVertexArray(m.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
+      [[3, 0], [2, 3], [4, 5]].forEach(([size, from], i) => {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, size, gl.FLOAT, false, FLOATS * 4, from * 4);
+      });
+      return m;
+    };
+    this.stillMesh = mesh();
+    gl.bufferData(gl.ARRAY_BUFFER, this.still, gl.STATIC_DRAW);
+    this.liveMesh = mesh();
     gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
-    [[3, 0], [2, 3], [4, 5]].forEach(([size, from], i) => {
-      gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, size, gl.FLOAT, false, FLOATS * 4, from * 4);
-    });
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas());
@@ -164,6 +214,20 @@ class Scene3D {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.ready = true;
+  }
+
+  /** paint() chizgan hamma narsa bir marta videokartaga yuklanadi va har kadrda chiziladi. */
+  bake(paint) {
+    const live = this.data;
+    this.data = new Float32Array(FLOATS * 6 * 4000);
+    this.n = 0;
+    paint();
+    this.still = this.data.slice(0, this.n * FLOATS);
+    this.data = live;
+    this.n = 0;
+    if (!this.ready) return;
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.stillMesh.buffer);
+    this.gl.bufferData(this.gl.ARRAY_BUFFER, this.still, this.gl.STATIC_DRAW);
   }
 
   /** eye: { x, y, z }, yaw: 0 = tepaga (-y) qaraydi; horizon: ufq ekranning qayerida (0 tepa .. 1 past) */
@@ -244,8 +308,13 @@ class Scene3D {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(at.eye, eye.x, eye.y, eye.z);
+    gl.uniform3f(at.fog, ...this.fog);
     gl.uniform2f(at.turn, this.cos, this.sin);
     gl.uniform3f(at.lens, this.fx, this.fy, this.up);
+    gl.bindVertexArray(this.stillMesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, this.still.length / FLOATS);
+    gl.bindVertexArray(this.liveMesh.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.liveMesh.buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, this.n * FLOATS));
     gl.drawArrays(gl.TRIANGLES, 0, this.n);
   }
