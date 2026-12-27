@@ -1,6 +1,6 @@
-import { PERFECT_START, STATE_HZ, TRACK_LENGTH } from '../../shared/constants.js';
+import { DRIFT_TIME, GEARS, GREEN, PERFECT_START, STATE_HZ, TRACK_LENGTH } from '../../shared/constants.js';
 import { driveBot } from '../../shared/bot.js';
-import { buildTrack } from '../../shared/track.js';
+import { buildTrack, turnAt } from '../../shared/track.js';
 import { Car, STEP } from '../../shared/car.js';
 import { setEngine, sound, stopEngine } from './audio.js';
 import { listenControls } from './input.js';
@@ -25,13 +25,14 @@ export class Race {
     this.lastCount = null;
     this.early = false;
     this.leading = null;
+    this.learned = { shift: 0, drift: 0 }; // yo'l-yo'riq ikki marta uddalaguncha ko'rinadi
     this.alive = true;
     if (o.resume) this.car.restore(o.resume);
 
     this.renderer.effects.clear();
     this.hud.start(this.me, this.peer);
     this.stopInput = listenControls(this.renderer.canvas, {
-      onSteer: (dir) => this.steer(dir), onNitro: (on) => this.nitro(on),
+      onSteer: (dir) => this.steer(dir), onGas: (on) => this.gas(on), onNitro: () => this.nitro(),
     });
     // rAF yashirin oynada to'xtaydi, taymer esa ishlayveradi: holat yuborilishi uzilmaydi.
     this.timer = setInterval(() => this.#tick(), 1000 / STATE_HZ);
@@ -48,28 +49,34 @@ export class Race {
     return (this.clock() - this.startAt) / 1000;
   }
 
+  /** dir: -1 | 1 bosildi, 0 qo'yib yuborildi. */
   steer(dir) {
-    if (this.time < 0) return;
-    this.#advance();
-    if (this.car.steer(dir)) sound.lane();
+    if (this.time >= 0) this.#advance();
+    this.car.hold = dir;
+    if (dir && this.time >= 0 && this.car.steer(dir)) sound.lane();
   }
 
-  nitro(on) {
+  gas(on) {
     const t = this.time;
-    if (on && t < 0) {
-      if (!this.early) this.hud.toast('Erta bosdingiz! «KETDIK!»ni kuting');
-      this.early = true;
-      return;
-    }
     if (t >= 0) this.#advance();
-    if (on && t < PERFECT_START && !this.early) {
+    this.car.gas = on;
+    if (!on) return;
+    if (t < 0) {
+      if (!this.early) this.hud.toast('Erta bosdingiz: zo‘r start yo‘q');
+      this.early = true;
+    } else if (t < PERFECT_START && !this.early) {
       this.early = true; // faqat bir marta
       this.car.launch();
       this.hud.toast('Zo‘r start!');
       this.#burst(['#35f28a', '#ffffff']);
+      sound.nitro();
     }
-    this.car.wantNitro = on;
-    if (on && this.car.finishTime === null) (this.car.tank >= 0.06 ? sound.nitro : sound.empty)();
+  }
+
+  nitro() {
+    if (this.time < 0 || this.car.finishTime !== null) return;
+    this.#advance();
+    (this.car.shoot() ? sound.nitro : sound.empty)();
   }
 
   #burst(colors) {
@@ -83,7 +90,7 @@ export class Race {
     const { car } = this;
     this.onState?.({
       t: round(car.t), d: round(car.d), l: round(car.lanePos), v: round(car.v), n: round(car.tank),
-      f: car.burning ? 1 : car.drafting ? 2 : 0,
+      f: flagOf(car),
     });
   }
 
@@ -118,7 +125,41 @@ export class Race {
     } else if (live && type === 'pickup') {
       this.#burst(['#ffe14a', '#ffffff']);
       sound.pickup();
-    } else if (live && type === 'empty') sound.empty();
+    } else if (live) this.#skill(type);
+  }
+
+  /** Uzatma va drift natijasi: ovoz, uchqun va ko'rsatkichdagi yozuv. */
+  #skill(type) {
+    if (type === 'shift' || type === 'drift') {
+      this.learned[type]++;
+      this.#burst(type === 'shift' ? ['#35f28a', '#ffffff'] : ['#22b8ff', '#35f28a', '#ffffff']);
+    }
+    sound[type]();
+    const [text, good] = {
+      shift: ['TOZA!', true], drift: ['ZO‘R DRIFT!', true], weak: ['Erta qo‘ydingiz', false],
+      late: ['Kechikdingiz', false], spin: ['Sirpanib ketdi!', false],
+    }[type];
+    this.hud.flash(text, good);
+  }
+
+  /** Panel ko'rsatkichi: to'g'ri yo'lda motor aylanishi, burilishda drift. */
+  #gauge() {
+    const { car, learned } = this;
+    if (car.finishTime !== null) return { mode: 'off', value: 0 };
+    if (car.turn) {
+      const { side } = car.turn;
+      return {
+        mode: 'drift', value: car.drift / DRIFT_TIME, side, waiting: !car.drift && !car.driftUsed,
+        green: car.drift / DRIFT_TIME >= GREEN[0],
+        hint: learned.drift < 2 ? (car.drift ? 'Yashilda qo‘ying' : `${side < 0 ? '◀' : '▶'} ni bosib turing`) : 'DRIFT',
+      };
+    }
+    if (car.gear === GEARS.length - 1) return { mode: 'top', value: car.rpm, hint: 'TO‘LA TEZLIK' };
+    const green = car.gas && car.rpm >= GREEN[0] && car.rpm <= GREEN[1];
+    return {
+      mode: 'gas', value: car.rpm, green, red: car.rpm > GREEN[1],
+      hint: !car.gas ? 'GAZni bosing' : learned.shift < 2 ? 'Yashilda qo‘yib, yana bosing' : '',
+    };
   }
 
   /** Har kadrda chaqiriladi. */
@@ -130,6 +171,11 @@ export class Race {
     if (!this.alive) return;
 
     const now = performance.now() / 1000;
+    if (car.drift > 0 && !renderer.effects.calm) {
+      for (const side of [-1, 1]) {
+        renderer.effects.puff(renderer.laneX(car.lanePos) + side * renderer.carLen * 0.2, renderer.h * CAR_Y + renderer.carLen * 0.4);
+      }
+    }
     if (car.burning && Math.random() < 0.5) {
       renderer.effects.puff(renderer.laneX(car.lanePos), renderer.h * CAR_Y + renderer.carLen * 0.7);
     }
@@ -142,23 +188,26 @@ export class Race {
       d: car.d, now, dt, track: this.track, taken: car.taken, peer: { ...peer, lanePos: peer.lanePos + apart },
       me: {
         d: car.d, lanePos: car.lanePos - apart, color: this.me.color, nitro: car.burning, draft: car.drafting,
-        tilt: (car.lane - car.lanePos) * 0.28,
+        tilt: (car.lane - car.lanePos) * 0.28 + driftTilt(car.turn, car.drift),
       },
     });
     this.#lead(car.d - peer.d, t);
     this.hud.update(TRACK_LENGTH - car.d, TRACK_LENGTH - peer.d);
-    this.hud.dash({ v: car.v, tank: car.tank, burning: car.burning, place: t > 0.5 ? (this.leading ? 1 : 2) : 0 });
-    setEngine(car.v, car.burning);
+    this.hud.dash({
+      v: car.v, gear: car.gear + 1, tank: car.tank, burning: car.burning,
+      place: t > 0.5 ? (this.leading ? 1 : 2) : 0, gauge: this.#gauge(),
+    });
+    setEngine(car.v, car.turn ? 0.5 : car.rpm, car.burning);
   }
 
   #peerView(t) {
     const { rival, peer } = this;
     const s = rival
-      ? { d: rival.d, lanePos: rival.lanePos, f: rival.burning ? 1 : rival.drafting ? 2 : 0 }
+      ? { d: rival.d, lanePos: rival.lanePos, f: flagOf(rival) }
       : this.motion.sample(t);
     return {
       d: s?.d ?? 0, lanePos: s?.lanePos ?? 1, color: peer.color, name: peer.name,
-      nitro: s?.f === 1, draft: s?.f === 2,
+      nitro: s?.f === 1, draft: s?.f === 2, tilt: s?.f === 3 ? driftTilt(turnAt(this.track, s.d), 1) : 0,
     };
   }
 
@@ -181,4 +230,7 @@ export class Race {
   }
 }
 
+// Sherikka yuboriladigan belgi: 1 nitro, 2 havo oqimi, 3 drift
+const flagOf = (car) => (car.burning ? 1 : car.drift > 0.1 ? 3 : car.drafting ? 2 : 0);
+const driftTilt = (turn, time) => (turn ? turn.side * 0.42 * Math.min(1, time * 4) : 0);
 const round = (n) => Math.round(n * 1000) / 1000;

@@ -1,10 +1,11 @@
 const $ = (id) => document.getElementById(id);
 
 /**
- * Boshqaruv: pastki paneldagi tugmalar, yo'lning chap/o'ng yarmini bosish yoki klaviatura
- * (← → burilish; ↑ yoki probel: nitro, bosib turiladi). Tozalash funksiyasini qaytaradi.
+ * Boshqaruv: pastki paneldagi tugmalar, yo'lning chap/o'ng yarmi yoki klaviatura
+ * (← → burilish va drift, ↑ gaz: bosib turiladi; probel: nitro). Tozalash funksiyasini qaytaradi.
+ * onSteer(-1 | 1) bosilganda, onSteer(0) qo'yib yuborilganda chaqiriladi.
  */
-export function listenControls(surface, { onSteer, onNitro }) {
+export function listenControls(surface, { onSteer, onGas, onNitro }) {
   const abort = new AbortController();
   const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal, passive: false });
 
@@ -13,6 +14,7 @@ export function listenControls(surface, { onSteer, onNitro }) {
     e.preventDefault();
     onSteer(e.clientX < window.innerWidth / 2 ? -1 : 1);
   });
+  for (const type of ['pointerup', 'pointercancel']) listen(surface, type, () => onSteer(0));
 
   const hold = (el, press, release) => {
     const up = () => {
@@ -28,21 +30,32 @@ export function listenControls(surface, { onSteer, onNitro }) {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(el, type, up);
     up();
   };
-  hold($('pad-left'), () => onSteer(-1));
-  hold($('pad-right'), () => onSteer(1));
-  hold($('pad-nitro'), () => onNitro(true), () => onNitro(false));
+  hold($('pad-left'), () => onSteer(-1), () => onSteer(0));
+  hold($('pad-right'), () => onSteer(1), () => onSteer(0));
+  hold($('pad-gas'), () => onGas(true), () => onGas(false));
+  hold($('pad-nitro'), onNitro);
 
   const STEER = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
-  const NITRO = new Set(['ArrowUp', 'KeyW', 'Space']);
+  const GAS = new Set(['ArrowUp', 'KeyW']);
+  let steerKey = null;
   listen(window, 'keydown', (e) => {
-    if (!STEER[e.code] && !NITRO.has(e.code)) return;
+    if (!STEER[e.code] && !GAS.has(e.code) && e.code !== 'Space') return;
     e.preventDefault();
     if (e.repeat) return;
-    if (STEER[e.code]) onSteer(STEER[e.code]);
-    else onNitro(true);
+    if (STEER[e.code]) {
+      steerKey = e.code;
+      onSteer(STEER[e.code]);
+    } else if (GAS.has(e.code)) onGas(true);
+    else onNitro();
   });
-  listen(window, 'keyup', (e) => { if (NITRO.has(e.code)) onNitro(false); });
-  listen(window, 'blur', () => onNitro(false));
+  listen(window, 'keyup', (e) => {
+    if (GAS.has(e.code)) onGas(false);
+    if (e.code === steerKey) onSteer(0);
+  });
+  listen(window, 'blur', () => {
+    onGas(false);
+    onSteer(0);
+  });
   return () => abort.abort();
 }
 

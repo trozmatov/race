@@ -1,7 +1,8 @@
-import { TRACK_LENGTH } from '../../shared/constants.js';
+import { NITRO_SHOTS, TRACK_LENGTH } from '../../shared/constants.js';
 import { drawAvatar } from './draw.js';
 
 const $ = (id) => document.getElementById(id);
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
 /** Poyga ustidagi yozuvlar: masofalar, sanoq, xabarlar. */
 export const hud = {
@@ -15,6 +16,7 @@ export const hud = {
       row.querySelector('.hud-name').textContent = side === 'me' ? 'Siz' : p.name;
       drawAvatar(row.querySelector('canvas'), p.color);
     }
+    this.flashUntil = 0;
     this.big('');
     this.banner('');
     $('hud-toast').classList.remove('on');
@@ -25,17 +27,44 @@ export const hud = {
     if (theirs !== null) this.row($('hud-peer'), theirs);
   },
 
-  /** Pastki panel: tezlik, o'rin, nitro baki. */
-  dash({ v, tank, burning, place }) {
-    const speed = String(Math.round(v * 4.5));
-    if ($('dash-speed').textContent !== speed) $('dash-speed').textContent = speed;
-    const label = place ? `${place}-o‘rin` : '';
-    if ($('dash-place').textContent !== label) $('dash-place').textContent = label;
+  /** Pastki panel: tezlik, o'rin, uzatma, nitro zarbalari va aylanish/drift ko'rsatkichi. */
+  dash({ v, gear, tank, burning, place, gauge }) {
+    setText($('dash-speed'), String(Math.round(v * 4.5)));
+    setText($('dash-place'), place ? `${place}-o‘rin` : '');
+    setText($('dash-gear'), `${gear}-uzatma`);
     $('dash-place').classList.toggle('first', place === 1);
+
+    const shots = Math.floor(tank * NITRO_SHOTS + 1e-4);
     const n = $('pad-nitro');
     n.style.setProperty('--n', tank.toFixed(3));
     n.classList.toggle('burn', burning);
-    n.classList.toggle('low', tank < 0.06);
+    n.classList.toggle('low', !shots);
+    n.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < shots));
+
+    const meter = $('meter');
+    meter.dataset.mode = gauge.mode;
+    meter.classList.toggle('green', Boolean(gauge.green));
+    meter.classList.toggle('red', Boolean(gauge.red));
+    meter.style.setProperty('--v', Math.min(1, gauge.value).toFixed(3));
+    if (performance.now() > this.flashUntil) {
+      meter.classList.remove('good', 'bad');
+      setText($('meter-text'), gauge.hint ?? '');
+    }
+    const drift = gauge.mode === 'drift';
+    $('pad-gas').classList.toggle('ready', gauge.mode === 'gas' && Boolean(gauge.green));
+    for (const [id, side] of [['pad-left', -1], ['pad-right', 1]]) {
+      const mine = drift && gauge.side === side;
+      $(id).classList.toggle('call', mine && gauge.waiting);
+      $(id).classList.toggle('ready', mine && gauge.green);
+    }
+  },
+
+  /** Ko'rsatkich ustidagi qisqa baho. */
+  flash(text, good) {
+    this.flashUntil = performance.now() + 750;
+    $('meter-text').textContent = text;
+    $('meter').classList.toggle('good', good);
+    $('meter').classList.toggle('bad', !good);
   },
 
   row(row, left) {

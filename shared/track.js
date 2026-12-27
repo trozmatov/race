@@ -20,15 +20,15 @@ const TURN_SHIFT = 13; // burilishda yo'l necha metr yonga ketadi
 export function buildTrack(seed) {
   const rnd = makeRandom(seed);
   const turns = [];
-  for (let d = 170; d < TRACK_LENGTH - 260;) {
-    const to = d + 130 + rnd() * 80;
+  for (let d = 220; d < TRACK_LENGTH - 260;) {
+    const to = d + 110 + rnd() * 50;
     const side = rnd() < 0.5 ? -1 : 1;
     turns.push({ from: d, to, side });
-    d = to + 50 + rnd() * 80;
+    d = to + 150 + rnd() * 80; // to'g'ri yo'l: ikki marta uzatma almashtirishga yetadi
   }
   const items = [];
   let lane = 1;
-  for (let d = 90; d < TRACK_LENGTH - 60; d += 44 + rnd() * 22) {
+  for (let d = 100; d < TRACK_LENGTH - 60; d += 95 + rnd() * 50) {
     // Har safar boshqa yo'lak: joyida turib yig'ib bo'lmaydi.
     lane = (lane + 1 + Math.floor(rnd() * (LANES - 1))) % LANES;
     items.push({ id: items.length, d, lane });

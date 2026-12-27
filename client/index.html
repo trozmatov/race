@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#070b16">
-  <meta name="description" content="Ikki kishilik onlayn poyga. Yutqazgan hazil topshiriq bajaradi!">
-  <meta property="og:title" content="Juftlik poygasi 🏁">
-  <meta property="og:description" content="Seni poygaga chaqirishyapti! Yutqazgan topshiriq bajaradi.">
-  <title>Juftlik poygasi</title>
+  <meta name="description" content="Ikki kishilik onlayn poyga. Yutqazgan hazil shart bajaradi!">
+  <meta property="og:title" content="Gazni bos! 🏁">
+  <meta property="og:description" content="Seni poygaga chaqirishyapti! Yutqazgan shart bajaradi.">
+  <title>Gazni bos!</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Crect width='4' height='4' fill='%23ffe14a'/%3E%3Cpath d='M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM3 1h1v1H3zM0 2h1v1H0zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3z' fill='%23070b16'/%3E%3C/svg%3E">
 </head>
 <body data-screen="home">
@@ -17,8 +17,8 @@
   <main class="screen" id="screen-home">
     <header class="brand">
       <div class="flag" aria-hidden="true"></div>
-      <h1>Juftlik <span>poygasi</span></h1>
-      <p>Yutqazgan topshiriq bajaradi!</p>
+      <h1>Gazni <span>bos!</span></h1>
+      <p>Yutqazgan shart bajaradi!</p>
     </header>
 
     <form class="panel" id="home-form" novalidate>
@@ -63,10 +63,11 @@
       <button class="btn green" id="btn-ready">Tayyorman</button>
       <p class="hint" id="lobby-hint"></p>
       <ul class="tips">
-        <li><b>NITRO</b> tugmasini bosib turing. ⚡ bakni to‘ldiradi.</li>
-        <li>Burilishda <b>yashil yo‘lak</b> tezroq.</li>
+        <li><b>GAZ</b>ni bosib turing, ko‘rsatkich <b>yashil</b>ga yetganda qo‘yib, yana bosing: uzatma toza almashadi.</li>
+        <li>Burilishda ◀ yoki ▶ ni <b>bosib turing</b>, yashilda qo‘ying: drift.</li>
+        <li>Ikkalasi ham <b>NITRO</b> yig‘adi. Uni bir marta bossangiz, bitta zarba ketadi.</li>
         <li>Raqib <b>orqasidan</b> yuring: tezlashasiz, nitro to‘ladi.</li>
-        <li>«KETDIK!» chiqqan zahoti NITRO bossangiz, <b>zo‘r start</b>.</li>
+        <li>«KETDIK!» chiqqan zahoti GAZ bossangiz, <b>zo‘r start</b>.</li>
         <li>Farq qancha katta bo‘lsa, yutqazganning <b>sharti shuncha og‘ir</b>.</li>
       </ul>
       <button class="btn plain" data-leave>Xonadan chiqish</button>
@@ -86,10 +87,15 @@
     <div class="hud-big" id="hud-big" aria-live="assertive"></div>
     <p class="hud-toast" id="hud-toast"></p>
     <div class="pad" id="pad">
+      <div class="gauge">
+        <b id="dash-place"></b>
+        <div class="meter" id="meter"><i></i><span id="meter-text"></span></div>
+        <strong><span id="dash-speed">0</span><small>km/soat</small></strong>
+      </div>
       <button class="pad-btn" id="pad-left" aria-label="Chapga"><svg viewBox="0 0 24 24"><path d="M16 4L7 12l9 8z"/></svg></button>
       <button class="pad-btn" id="pad-right" aria-label="O‘ngga"><svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z"/></svg></button>
-      <div class="dash"><b id="dash-place"></b><strong id="dash-speed">0</strong><small>km/soat</small></div>
-      <button class="nitro" id="pad-nitro" aria-label="Nitro: bosib turing"><span>NITRO</span></button>
+      <button class="nitro" id="pad-nitro" aria-label="Nitro zarbasi"><span>NITRO</span><i></i><i></i><i></i></button>
+      <button class="gas" id="pad-gas" aria-label="Gaz: bosib turing">GAZ<small id="dash-gear">1</small></button>
     </div>
   </div>
 

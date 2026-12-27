@@ -1,4 +1,4 @@
-# 🏁 Juftlik poygasi
+# 🏁 Gazni bos!
 
 Ikki kishilik real vaqtdagi onlayn poyga. Yutqazgan hazil shart bajaradi.
 
@@ -32,12 +32,16 @@ Yo‘lda to‘siq yo‘q: ikki mashina marraga kim birinchi yetishini hal qiladi
 
 | | |
 |---|---|
-| Burilish | paneldagi ◀ ▶, yo‘lning chap/o‘ng yarmi yoki ← → |
-| Nitro | NITRO tugmasini bosib turing (↑ yoki probel). To‘la bak 3 soniyaga yetadi |
-| ⚡ | bakning 20 foizini to‘ldiradi |
-| Yashil yo‘lak | burilishning ichki tomoni: 13% tezroq, tashqi tomoni shuncha sekin |
+| Yo‘lak | ◀ ▶, yo‘lning chap/o‘ng yarmi yoki ← → |
+| GAZ | bosib turing (↑). Ko‘rsatkich **yashil**ga yetganda qo‘yib, yana bosing: uzatma toza almashadi, tezlik va nitro qo‘shiladi. Kechiksangiz, motor bo‘g‘iladi |
+| Drift | burilishda ◀ yoki ▶ ni burilish tomonga bosib turing, **yashil**da qo‘ying. Ortiqcha ushlansa, mashina sirpanib chiqadi |
+| Nitro | toza uzatma va driftdan yig‘iladi. Har bosish (probel) bitta zarba, bakka 3 ta sig‘adi |
+| ⚡ | zarbaning uchdan birini beradi |
+| Yashil yo‘lak | burilishning ichki tomoni: 8% tezroq, tashqi tomoni shuncha sekin |
 | Havo oqimi | raqibning orqasidan yursangiz, tezlashasiz va nitro to‘ladi |
-| Zo‘r start | «KETDIK!» chiqqach 0,35 soniya ichida NITRO bosing. Erta bossangiz, imkoniyat ketadi |
+| Zo‘r start | «KETDIK!» chiqqach 0,35 soniya ichida GAZ bosing. Erta bossangiz, imkoniyat ketadi |
+
+GAZni faqat bosib tursangiz ham marraga yetasiz, lekin 15 soniyacha kechroq.
 
 **Kompyuter bilan poyga:** raqib yutsangiz kuchayadi, yutqazsangiz yengillashadi.
 
@@ -61,7 +65,7 @@ Shart hal bo‘lmaguncha oddiy yangi poyga boshlanmaydi.
 shared/            server va brauzer uchun umumiy
   constants.js     tezlik, masofa, vaqtlar, ranglar (balans shu yerda)
   track.js         seed bo‘yicha burilishlar va ⚡
-  car.js           mashina fizikasi, nitro, havo oqimi
+  car.js           mashina fizikasi: uzatma, drift, nitro, havo oqimi
   bot.js           kompyuter haydovchi
 server/
   index.js         ishga tushirish (PORT, 0.0.0.0)
@@ -109,7 +113,7 @@ git push
 2. **Deploy from GitHub repo** ni bosing. Birinchi marta bo‘lsa, GitHub’ni ulang va shu repoga ruxsat bering.
 3. `race` reposini tanlang va **Deploy** ni bosing.
 4. Buyruqlar `railway.json` da tayyor, hech narsa sozlash shart emas. `PORT` ni ham qo‘shmang, uni Railway beradi.
-5. **View logs** da `Juftlik poygasi: http://localhost:...` chiqsa, server ishlayapti.
+5. **View logs** da `Gazni bos! http://localhost:...` chiqsa, server ishlayapti.
 
 ### 3. Public domen olish
 

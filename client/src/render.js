@@ -6,8 +6,8 @@ import { Effects } from './effects.js';
 const VIEW_METERS = 85; // ekran balandligiga sig'adigan masofa
 const LANE_METERS = 9.4;
 const CAR_METERS = 9.6;
-export const CAR_Y = 0.7; // mashina ekranning qayerida turadi
-const PANEL_H = 128; // pastdagi boshqaruv paneli
+export const CAR_Y = 0.64; // mashina ekranning qayerida turadi
+const PANEL_H = 158; // pastdagi boshqaruv paneli
 const HUD_H = 96; // tepadagi ko'rsatkichlar balandligi
 
 const hash = (n) => {

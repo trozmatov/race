@@ -72,15 +72,26 @@ export const sound = {
     tone(180, 0.55, { type: 'sawtooth', to: 1100, vol: 0.16 });
     noise(0.5, { freq: 500, to: 5000, vol: 0.16, type: 'bandpass' });
   },
+  shift() {
+    [600, 900].forEach((f, i) => tone(f, 0.08, { type: 'triangle', at: i * 0.05, vol: 0.22 }));
+    noise(0.12, { freq: 1800, to: 500, vol: 0.12, type: 'bandpass' });
+  },
+  late: () => tone(150, 0.2, { type: 'sawtooth', to: 80, vol: 0.14 }),
+  drift() {
+    [700, 940, 1250].forEach((f, i) => tone(f, 0.1, { type: 'triangle', at: i * 0.06, vol: 0.2 }));
+    noise(0.25, { freq: 2600, to: 900, vol: 0.12, type: 'bandpass' });
+  },
+  weak: () => tone(330, 0.1, { type: 'triangle', to: 260, vol: 0.14 }),
+  spin: () => noise(0.5, { freq: 3000, to: 700, vol: 0.22, type: 'bandpass' }),
   finish: () => [660, 880].forEach((f, i) => tone(f, 0.18, { at: i * 0.12 })),
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.6 : 0.16, { at: i * 0.13, vol: 0.18 })),
   lose: () => [392, 370, 349, 294].forEach((f, i) => tone(f, i === 3 ? 0.6 : 0.2, { type: 'triangle', at: i * 0.2, vol: 0.26 })),
 };
 
-// --- Motor: ovoz balandligi tezlikka bog'liq ---
+// --- Motor: ohang aylanishga bog'liq, uzatmani quloq bilan ham sezsa bo'ladi ---
 let motor = null;
 
-export function setEngine(speed, nitro) {
+export function setEngine(speed, rpm, nitro) {
   if (ctx?.state !== 'running') return;
   if (!motor) {
     const osc = ctx.createOscillator();
@@ -99,7 +110,7 @@ export function setEngine(speed, nitro) {
     motor = { osc, sub, filter, amp };
   }
   const t = ctx.currentTime;
-  const hz = 45 + speed * 1.7;
+  const hz = 45 + speed * 0.8 + rpm * 95;
   motor.osc.frequency.setTargetAtTime(hz, t, 0.06);
   motor.sub.frequency.setTargetAtTime(hz / 2, t, 0.06);
   motor.filter.frequency.setTargetAtTime(nitro ? 900 : 380, t, 0.08);

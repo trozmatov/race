@@ -1,8 +1,8 @@
 {
-  "name": "juftlik-poygasi",
+  "name": "gazni-bos",
   "version": "1.0.0",
   "private": true,
-  "description": "Juftliklar uchun real vaqtdagi onlayn poyga o'yini",
+  "description": "Ikki kishilik real vaqtdagi onlayn poyga o'yini",
   "type": "module",
   "engines": {
     "node": ">=20.19"

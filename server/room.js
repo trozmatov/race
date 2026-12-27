@@ -8,7 +8,7 @@ export const DEFAULT_TIMING = {
   raceGrace: 15_000, // poygada uzilgan o'yinchini kutish
   idleGrace: 5 * 60_000, // xona/natija ekranida: havola yuborish uchun boshqa ilovaga o'tishadi
   finishWait: 30_000, // birinchi marraga yetgach, ikkinchisini kutish
-  raceLimit: 150_000, // poyganing eng uzun davomiyligi
+  raceLimit: 180_000, // poyganing eng uzun davomiyligi
 };
 
 /**

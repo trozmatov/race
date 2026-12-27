@@ -221,7 +221,7 @@ socket.on('peer:left', ({ name, reason, wasRacing }) => {
   const text = (reason === 'left' ? `${name} xonadan chiqdi.` : `${name} qayta ulanmadi.`)
     + (wasRacing ? ' Poyga to‘xtatildi.' : '');
   notice('lobby-notice', text);
-  if (result) { // topshiriqni o'qib ulgursin: natija ekranida qoldiramiz
+  if (result) { // shartni o'qib ulgursin: natija ekranida qoldiramiz
     result = null;
     freezeForfeit();
     $('btn-again').hidden = false;
@@ -313,7 +313,7 @@ const inviteUrl = () => `${location.origin}${location.pathname}?xona=${room.code
 $('btn-share').onclick = async () => {
   if (!navigator.share) return copyInvite();
   try {
-    await navigator.share({ title: 'Juftlik poygasi', text: 'Poygaga chiqamizmi? Yutqazgan topshiriq bajaradi!', url: inviteUrl() });
+    await navigator.share({ title: 'Gazni bos!', text: 'Poygaga chiqamizmi? Yutqazgan shart bajaradi!', url: inviteUrl() });
   } catch (err) {
     if (err.name !== 'AbortError') copyInvite();
   }
