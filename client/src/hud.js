@@ -1,5 +1,6 @@
 import { NITRO_SHOTS, TRACK_LENGTH } from '../../shared/constants.js';
 import { drawAvatar } from './draw.js';
+import { paintWatch } from './watchart.js';
 
 const $ = (id) => document.getElementById(id);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -19,6 +20,8 @@ export const hud = {
     this.big('');
     this.banner('');
     $('hud-toast').classList.remove('on');
+    clearTimeout(this.prizeTimer);
+    $('prize').hidden = true;
   },
 
   update(mine, theirs) {
@@ -84,6 +87,21 @@ export const hud = {
     el.classList.add('on');
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => el.classList.remove('on'), 1700);
+  },
+
+  /** Soatning rasmi, faqat olgan o'yinchiga. big: jang tugadi, butun ekranda qoladi; aks holda bir zumlik kartochka. */
+  prize(title, text, big = false) {
+    const el = $('prize');
+    paintWatch(el.querySelector('canvas'));
+    el.querySelector('b').textContent = title;
+    el.querySelector('span').textContent = text;
+    el.classList.toggle('won', big);
+    el.hidden = true;
+    void el.offsetWidth; // animatsiyani qayta boshlash
+    el.hidden = false;
+    clearTimeout(this.prizeTimer);
+    $('hud-toast').classList.remove('on');
+    if (!big) this.prizeTimer = setTimeout(() => { el.hidden = true; }, 2000);
   },
 
   /** Doimiy xabar (aloqa uzilishi, sherikni kutish). Bo'sh matn yashiradi. */

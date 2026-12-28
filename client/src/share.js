@@ -1,5 +1,6 @@
 // Natija rasmi (1080x1350): Telegram va boshqalarga yuborish uchun.
 import { CAR_PAD, carSprite } from './draw.js';
+import { watchArt } from './watchart.js';
 
 const W = 1080, H = 1350;
 const DISPLAY = '"Russo One", system-ui, sans-serif';
@@ -45,7 +46,8 @@ export async function resultImage(o) {
     g.strokeStyle = i ? '#2a3859' : '#35f28a';
     g.stroke();
     const s = 200 * CAR_PAD;
-    g.drawImage(carSprite(row.color, 200, row.model), 175 - s / 2, y + 130 - s / 2, s, s);
+    if (row.watch) g.drawImage(watchArt(), 100, y + 10, 150, 240);
+    else g.drawImage(carSprite(row.color, 200, row.model), 175 - s / 2, y + 130 - s / 2, s, s);
     text(row.name, 270, y + 85, { font: `700 52px ${TEXT}`, max: 380 });
     text(row.time, W - 110, y + 85, { font: `54px ${DISPLAY}`, align: 'right', max: 280 });
     if (row.badge) text(row.badge, 270, y + 155, { font: `700 40px ${TEXT}`, color: '#ffe14a', max: W - 380 });

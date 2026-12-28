@@ -18,8 +18,9 @@ const RULES = [
   (s) => ['🏁', 'Halol haydovchi', 'qoidani buzmadi, shoshilmadi', 1],
   (s) => ['🎵', 'Sayrga chiqqan', 'yo‘ldan zavq oldi', s.won ? 0 : 1.5],
 ];
-// Bo'yoq jangi. s: { won, shots, landed, walls, crates, moved, taken, behind }
+// Bo'yoq jangi. s: { won, shots, landed, walls, crates, moved, taken, behind, gift }
 const DUEL_RULES = [
+  (s) => ['⌚', 'Soat egasi', 'soatni yigirma soniya qo‘ldan chiqarmadi', s.gift ? 20 : 0],
   (s) => ['🎯', 'Mergan', `${s.shots} otishdan ${s.landed} tasi tegdi`, s.landed >= 3 && s.landed / s.shots >= 0.3 ? 7 : 0],
   (s) => ['🖌️', 'Devor rassomi', `devorlarni ${s.walls} marta bo‘yadi`, s.walls >= 14 ? 3 + s.walls / 10 : 0],
   (s) => ['🚿', 'Bo‘yoq quvuri', `${s.shots} marta otdi`, s.shots >= 28 ? 5 : 0],

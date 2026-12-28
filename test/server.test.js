@@ -462,3 +462,46 @@ test('bo‘yoq jangi: uzilgan o‘yinchi hisob va joyi bilan qaytadi', async (t)
   assert.equal(back.race.game, 'tezkor');
   assert.deepEqual([back.race.duel.hits, back.race.duel.at[0].y], [[0, 2], 118]);
 });
+
+test('bo‘yoq jangi: soatni olgan yutadi, natijada aytiladi; uzilgan o‘yinchi soatni ko‘radi', async (t) => {
+  const env = await setup(t, { giftEnd: 20 });
+  const { a, b, ra, rb, code } = await pair(env);
+  a.emit('game', 'boyoq');
+  await sleep(30);
+  await begin(a, b);
+  rewind(env.srv, code, 36);
+  const { duel } = env.srv.rooms.get(code).race;
+  const { x, y } = duel.gift;
+  duel.players[0].hits = 6; // ochkoda a oldinda
+  const events = [];
+  a.on('duel:event', (e) => events.push(e));
+  b.emit('duel:move', { t: 30, x, y: y + 7 });
+  await sleep(60);
+  assert.deepEqual([events[0].type, events[0].holder], ['gift', 1]);
+  a.disconnect();
+  const c = await env.client();
+  const back = await c.ask('room:rejoin', { code, token: ra.token });
+  assert.deepEqual([back.race.duel.gift.holder, back.race.duel.gift.x], [1, x]);
+  const result = once(b, 'race:result');
+  rewind(env.srv, code, 11);
+  const [r] = await result;
+  assert.deepEqual([r.winnerId, r.gift, r.hits[ra.id], r.titles[rb.id].name], [rb.id, true, 6, 'Soat egasi']);
+});
+
+test('bo‘yoq jangi: xaritani tanlash, navbat, noto‘g‘ri raqam', async (t) => {
+  const env = await setup(t);
+  const { a, b, code } = await pair(env);
+  a.emit('game', 'boyoq');
+  a.emit('ready', true);
+  b.emit('map', 2);
+  for (const bad of [9, -1, 'x', 1.5]) b.emit('map', bad);
+  await sleep(40);
+  assert.deepEqual([a.state.map, a.state.players[0].ready], [2, false]); // xarita almashdi: qaytadan rozilik
+  const [sa, sb] = await begin(a, b);
+  assert.deepEqual([sa.map, sb.map], [2, 2]);
+  const room = env.srv.rooms.get(code);
+  assert.equal(room.race.duel.arena.name, 'Tungi shahar');
+  b.emit('map', 1); // jang paytida almashmaydi
+  await sleep(40);
+  assert.equal(room.mapPick, 2);
+});

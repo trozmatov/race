@@ -75,8 +75,10 @@ Xonada **🎨 Bo‘yoq jangi** (katta xarita) yoki **⚡ Tezkor jang** (kichik m
 - Birinchi shaxs ko‘rinishi, telefon tik holatda. Ekranning chap tomoni: yurish, ko‘z raqib tomonga o‘zi buriladi. O‘ng tomonni surish: atrofga o‘zingiz qaraysiz, qo‘yib yuborsangiz 0,7 soniyadan keyin yana raqibga buriladi.
 - **OTISH**ni bosib tursangiz ketma-ket otadi, ushlab sursangiz buriladi ham. Nishon sariq bo‘lsa, shar raqibga to‘g‘rilanadi.
 - Kompyuterda: WASD va ↑↓ yurish, ←→ yoki sichqonchani surish burilish, probel otish.
-- **Katta xaritalar:** Omborxona, Tungi shahar va Qorli maydon, har jangda navbatdagisi. Har birida ichiga kirsa bo‘ladigan bino bor (`shared/duel.js`, `BIG.maps`; ko‘rinishi `client/src/duelview.js`, `LOOKS`). 7 tegish, 2 daqiqa. Shar 80 birlikdan uzoqqa uchmaydi. Bo‘yoq tekkan o‘yinchi raqibdan eng uzoq joyga qaytadi.
+- **Katta xaritalar:** Qasr, Omborxona, Tungi shahar va Qorli maydon, xonada (yoki robot bilan jangdan oldin) tanlanadi yoki navbat bilan almashadi. Qoidalari `shared/duel.js` (`BIG.maps`), ko‘rinishi `client/src/duelview.js` (`LOOKS`). 9 tegish, 2,5 daqiqa. Har o‘yinchida 3 jon (`LIVES`). Shar 110 birlikdan uzoqqa uchmaydi. Joni tugagan o‘yinchi raqibdan eng uzoq joydan davom etadi.
+- **Qasr:** ikki hovli, ustunli zal, olti xona va garaj (`client/src/mansion.js`). Devor qaysi xonaga qarasa, o‘sha xonaning rangini oladi. Divan, stol, deraza, favvora va yengil mashina pastak: ustidan otsa bo‘ladi, yurib o‘tib bo‘lmaydi.
 - **Mini-xarita:** raqib faqat ko‘ringanda yoki otganda chiqadi.
+- **Sovg‘a:** jang boshidan o‘rta chiziqda qo‘l soati (Cartier Panthère) turadi. Tekkan o‘yinchi uni olib qochadi, jami 20 soniya saqlasa, hisobdan qat’i nazar yutadi. Joni tugasa, soat o‘sha yerga tushadi, yig‘ilgan soniyalari saqlanadi. Rasmi olgan o‘yinchiga ko‘rinadi: `client/src/watchart.js` (`GIFT_*`, `shared/duel.js`).
 - **Bonuslar:** markazda qalqon (bitta sharni qaytaradi) va uch tomonga otish (5 marta) navbat bilan chiqadi.
 - **Tezkor jang:** raqibga **5 marta** bo‘yoq tekkizgan yutadi. 75 soniyada tugamasa, oldindagi yutadi; teng bo‘lsa, birinchi tekkizgan.
 - 4 ta shar bor, vaqt bilan to‘ladi. Qutilar 3 zarbada sinadi, devor sinmaydi.
@@ -107,6 +109,7 @@ shared/            server va brauzer uchun umumiy
   bot.js           kompyuter haydovchi
   duel.js          bo‘yoq jangi qoidalari va hakami
   duelbot.js       jangdagi robot
+  path.js          xaritada yo‘l topish (robot va ko‘zni eshikka burish)
   titles.js        hazil unvonlar
 server/
   index.js         ishga tushirish (PORT, 0.0.0.0)
@@ -122,6 +125,11 @@ client/
   src/race.js      bitta poyga
   src/duelgame.js  bitta bo‘yoq jangi
   src/duelview.js  jangni o‘yinchi ko‘zi bilan chizish
+  src/human.js     raqibning odam qiyofasi
+  src/watch.js     sovg‘a soat (3D)
+  src/watchart.js  soatning katta rasmi
+  src/mansion.js   Qasr xaritasining ko‘rinishi
+  src/shapes.js    devor va yumaloq shakllar
   src/gl3d.js      kichik 3D chizgich (WebGL2)
   src/peer.js      sherik harakatini silliqlash (interpolatsiya)
   src/render.js    yo‘l va mashinalarni chizish

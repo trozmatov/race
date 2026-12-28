@@ -1,13 +1,18 @@
-import { BALL, ballAt, firstBlock } from '../../shared/duel.js';
+import { BALL, ballAt, firstBlock, GIFT_TIME } from '../../shared/duel.js';
 import { rgb, scene3d, TEX } from './gl3d.js';
+import { human } from './human.js';
+import { QASR } from './mansion.js';
+import { sides } from './shapes.js';
+import { watchArt } from './watchart.js';
+import { giftGlow, giftStand, giftWatch } from './watch.js';
 
 const EYE = 11.2; // ko'z balandligi
 const FENCE = 24, WALL = 19, CRATE = 14; // hammasi ko'zdan baland: ko'ringan raqibga shar yetadi
 const TILE = 10;
 const CONTAINERS = ['#9a8f7c', '#7c9186', '#93808f'].map((c) => rgb(c)); // o'yinchilar rangidan xira
 const BONUS = { shield: ['🛡️', 'qalqon', rgb('#8fe3ff')], triple: ['🎯', '3 tomonga', rgb('#ffe14a')] };
-const MAP_COLORS = { 1: '#c98b45', t: '#4fa67c', b: '#7f8fc4', l: '#b98a5c' };
-const MAP_W = 66; // px: mini-xarita eni
+const MAP_COLORS = { 1: '#c98b45', t: '#4fa67c', b: '#7f8fc4', l: '#b98a5c', g: '#4f8a52', y: '#4f8a52', w: '#ffd98a', f: '#7f7392', T: '#8b6a4e', C: '#8b8f9a', c: '#7f8aa0', o: '#5fb4dc', B: '#8b6a4e' };
+const MAP_W = 74; // px: mini-xarita eni
 const HORIZON = 0.43; // pastini tugmalar egallaydi
 const MAX_SPLATS = 90;
 const WHITE = [1, 1, 1], DARK = rgb('#0f182c'), GREY = rgb('#c8d3e6');
@@ -19,6 +24,7 @@ const FIR = rgb('#2f6b4f'), FIR_SNOW = rgb('#dfe9f8'), TRUNK = rgb('#5b3d27'), T
 
 // Xaritalar ko'rinishi. floor: [rasm, rang, ikkinchi katak yorug'ligi], fence: [balandlik, qator, rasmlar, rang]
 const LOOKS = {
+  qasr: QASR,
   ombor: {
     sky: ['#0b1230', '#46367c'], fog: [0.13, 0.12, 0.2], floor: [TEX.floor, WHITE, 0.88], roof: rgb('#4a4657'), wall: WHITE,
     fence: [FENCE, FENCE / 2, [TEX.fence], WHITE],
@@ -26,52 +32,33 @@ const LOOKS = {
   shahar: {
     sky: ['#050818', '#232a5c'], fog: [0.07, 0.08, 0.18], floor: [TEX.floor, rgb('#a9b4d8'), 0.94], roof: rgb('#2b3150'), wall: rgb('#a4adc9'),
     fence: [33, 11, [TEX.windows, TEX.windows2, TEX.windows2, TEX.windows2, TEX.windows], rgb('#c3cbe6')], stars: true,
-    ground(s, { w, h }) {
+    ground(s, { w, h, k }) {
       const line = (x, y, lw, lh) => s.quad([x, y + lh, 0.03], [x + lw, y + lh, 0.03], [x + lw, y, 0.03], [x, y, 0.03], TEX.plain, GREY, 0.8, 0.7);
       for (let y = 4; y < h; y += 14) line(w / 2 - 0.6, y, 1.2, 7);
-      for (const y of [80, h - 86]) for (let x = 60; x < 92; x += 5) line(x, y, 2.6, 6); // piyodalar yo'lagi
+      for (const y of [80 * k, h - 80 * k - 6]) for (let x = 60 * k; x < 92 * k; x += 5) line(x, y, 2.6, 6); // piyodalar yo'lagi
       // ko'cha chiroqlari yorug'i
       for (const [x, y] of [[57, 28], [93, 28], [15, 40], [138, 52], [54, 82], [96, 70], [14, 78], [75, 90]]) {
-        for (const at of [y, h - y]) s.flat(x, at, 0.04, 14, TEX.shadow, LAMP, 0.34);
+        for (const at of [y * k, h - y * k]) s.flat(x * k, at, 0.04, 18, TEX.shadow, LAMP, 0.34);
       }
     },
   },
   qor: {
     sky: ['#2c4a7d', '#9db9dd'], fog: [0.62, 0.72, 0.86], floor: [TEX.snow, rgb('#a9bddf'), 0.97], roof: rgb('#6b4a30'), wall: WHITE,
     fence: [22, 11, [TEX.ice], rgb('#a3b8dc')], flakes: true,
-    ground(s, { w, h }) { // muzlagan ko'l
-      const R = 24;
+    ground(s, { w, h, k: wide }) { // muzlagan ko'l
+      const R = 32;
       for (let y = -R; y < R; y += 2) {
         const half = Math.sqrt(R * R - (y + 1) ** 2) * 1.1, x = w / 2, cy = h / 2 + y;
         s.quad([x - half, cy + 2, 0.03], [x + half, cy + 2, 0.03], [x + half, cy, 0.03], [x - half, cy, 0.03], TEX.plain, rgb('#6f9fd2'));
       }
-      for (const [x, y, lw, turn] of [[66, 98, 14, 0.4], [84, 119, 17, -0.5], [62, 114, 9, 1.2], [88, 100, 10, 2]]) {
+      for (const [x0, y0, lw, turn] of [[66, 98, 14, 0.4], [84, 119, 17, -0.5], [62, 114, 9, 1.2], [88, 100, 10, 2]]) {
+        const x = x0 * wide, y = y0 * wide;
         const c = Math.cos(turn) * lw / 2, k = Math.sin(turn) * lw / 2;
         s.quad([x - c, y - k + 0.5, 0.05], [x + c, y + k + 0.5, 0.05], [x + c, y + k, 0.05], [x - c, y - k, 0.05], TEX.plain, WHITE, 1, 0.6);
       }
     },
   },
 };
-
-/** Devorning tashqi tomonlari, bo'laklarga bo'lingan (rasm cho'zilmaydi). rows: balandlikdagi qatorlar */
-function sides(s, b, height, rows, texs, color) {
-  const x1 = b.x + b.w, y1 = b.y + b.h, dz = height / rows;
-  const nx = Math.max(1, Math.round(b.w / 9)), ny = Math.max(1, Math.round(b.h / 9)), dx = b.w / nx, dy = b.h / ny;
-  for (let k = 0; k < rows; k++) {
-    const z = k * dz, z1 = z + dz;
-    const tex = (i) => texs[(i * 5 + k * 3 + b.id) % texs.length];
-    for (let i = 0; i < nx; i++) {
-      const x = b.x + i * dx;
-      s.quad([x, y1, z], [x + dx, y1, z], [x + dx, y1, z1], [x, y1, z1], tex(i), color, 0.82);
-      s.quad([x + dx, b.y, z], [x, b.y, z], [x, b.y, z1], [x + dx, b.y, z1], tex(i + 1), color, 0.92);
-    }
-    for (let i = 0; i < ny; i++) {
-      const y = b.y + i * dy;
-      s.quad([b.x, y, z], [b.x, y + dy, z], [b.x, y + dy, z1], [b.x, y, z1], tex(i + 2), color, 0.72);
-      s.quad([x1, y + dy, z], [x1, y, z], [x1, y, z1], [x1, y + dy, z1], tex(i), color, 0.72);
-    }
-  }
-}
 
 function van(s, b) {
   const long = b.h > b.w, at = { x: b.x + b.w / 2, y: b.y + b.h / 2, yaw: long ? 0 : Math.PI / 2 };
@@ -104,7 +91,7 @@ export class DuelView {
     this.scene = scene3d();
     this.splats = [];
     this.stains = [];
-    this.walk = this.kick = this.theirWalk = 0;
+    this.walk = this.kick = this.theirWalk = this.pace = 0;
     this.last = { x: game.theirs.x, y: game.theirs.y };
     this.mine = { ...game.pos };
     this.facing = game.side ? 0 : Math.PI;
@@ -112,7 +99,8 @@ export class DuelView {
     this.scene.fog = this.look.fog;
     this.scene.bake(() => {
       this.#arena(this.scene);
-      for (const b of game.blocks) if (b.hp === Infinity) this.#wall(this.scene, b);
+      if (this.look.build) this.look.build(this.scene, game.arena);
+      else for (const b of game.blocks) if (b.hp === Infinity) this.#wall(this.scene, b);
     });
   }
 
@@ -131,13 +119,13 @@ export class DuelView {
 
   /** Shar to'siqqa tekkan joydagi dog'. block: to'siq yoki 'out' (maydon devori) */
   splat(x, y, color, block) {
-    if (block.kind === 't') return this.floorSplat(x, y, color, 1); // archaning tekis tomoni yo'q
+    if ('typQ'.includes(block.kind)) return this.floorSplat(x, y, color, 1); // daraxt va ustunning tekis tomoni yo'q
     const z = 9.5, r = 2.6 + Math.random() * 1.2;
     const box = block === 'out' ? { x: 0, y: 0, w: this.game.arena.w, h: this.game.arena.h } : block;
     const x1 = box.x + box.w, y1 = box.y + box.h;
     const sides = [[Math.abs(x - box.x), 'x', box.x, -1], [Math.abs(x - x1), 'x', x1, 1], [Math.abs(y - box.y), 'y', box.y, -1], [Math.abs(y - y1), 'y', y1, 1]];
     const [, axis, plane, way] = sides.reduce((a, b) => (b[0] < a[0] ? b : a));
-    const out = plane + way * (block === 'out' ? -0.1 : 0.1);
+    const out = plane + way * (block === 'out' ? -0.3 : 0.3);
     const inside = (n, lo, hi) => (hi - lo < r * 2 ? (lo + hi) / 2 : Math.min(hi - r, Math.max(lo + r, n)));
     this.#keep({
       axis, color: rgb(color), r, z, block: block === 'out' ? null : block,
@@ -187,18 +175,29 @@ export class DuelView {
 
     s.begin(w, h, r.dpr ?? window.devicePixelRatio ?? 1, { x: pos.x, y: pos.y, z: EYE + bob }, game.yaw, HORIZON);
     if (this.look.stars) this.#stars(g);
+    if (this.look.clouds) this.#clouds(g);
     if (this.look.flakes) this.#flakes(s);
     for (const b of game.blocks) if (b.hp > 0 && b.hp !== Infinity) this.#crate(s, b);
     for (const p of this.splats) if (!p.block || p.block.hp > 0) this.#splat(s, p);
     for (const ball of game.balls) this.#ball(s, ball);
     if (game.bonus) this.#bonus(s, t);
     this.#rival(s, theirs, dt, game.safe[1 - side] > t, game.hits[side]);
+    if (game.gift) {
+      const { gift, arena } = game, now = performance.now() / 1000, on = t >= gift.at - 5; // sanoq paytidayoq ko'rinib turadi
+      giftStand(s, arena.gift);
+      if (on && gift.holder === 1 - side) giftWatch(s, theirs, 13.5, now, pos, 0.7); // raqib boshi ustida
+      if (on && gift.holder === null) {
+        giftWatch(s, gift, gift.x === arena.gift.x && gift.y === arena.gift.y ? 4.4 : 1.2, now, pos);
+        giftGlow(s, gift, now);
+      }
+    }
     if (game.shield[1 - side]) s.sprite(theirs.x, theirs.y, 8, 9, TEX.ball, BONUS.shield[2], 0.32);
     s.end();
     g.drawImage(s.canvas, 0, 0, w, h);
 
     this.#label(g, theirs);
     if (game.bonus) this.#bonusLabel(g, t);
+    if (game.gift && !game.over) this.#giftLabel(g, t, w, h);
     r.effects.draw(g, dt);
     this.#gun(g, w, h);
     this.#screenStains(g, dt);
@@ -235,6 +234,32 @@ export class DuelView {
     }
   }
 
+  /** Kunbotar osmoni: quyosh va cho'zilgan bulutlar. */
+  #clouds(g) {
+    const { x, y } = this.game.pos;
+    const far = (a, up) => this.scene.project(x + Math.sin(a) * 1000, y - Math.cos(a) * 1000, up);
+    for (const a of [0.5, 0.5 + Math.PI]) { // ikkala tomonga teng
+      const p = far(a, 210);
+      if (!p) continue;
+      for (const [r, color] of [[70, 'rgba(255,226,160,.18)'], [42, 'rgba(255,226,160,.3)'], [24, '#fff0c4']]) {
+        g.fillStyle = color;
+        g.beginPath();
+        g.arc(p.x, p.y, r, 0, 7);
+        g.fill();
+      }
+    }
+    for (let i = 0; i < 26; i++) {
+      const p = far(i * 1.7, 150 + (i * 173) % 620);
+      if (!p) continue;
+      g.fillStyle = i % 2 ? 'rgba(255,205,180,.3)' : 'rgba(255,236,220,.24)';
+      for (let j = 0; j < 4; j++) {
+        g.beginPath();
+        g.ellipse(p.x + (j - 1.5) * 26, p.y + (j * 5) % 8, 34 - j * 4, 6 + j % 2 * 3, 0, 0, 7);
+        g.fill();
+      }
+    }
+  }
+
   /** Qor: ko'z atrofidagi kub ichida aylanib tushaveradi. */
   #flakes(s) {
     const { x, y } = this.game.pos, now = performance.now() / 1000, D = 70;
@@ -255,7 +280,7 @@ export class DuelView {
       }
     }
     look.ground?.(s, this.game.arena);
-    if (house) { // bino: tom va ichidagi soya (poldan keyin: shaffof)
+    if (house && !look.build) { // bino: tom va ichidagi soya (poldan keyin: shaffof)
       const { x, y } = house, x1 = x + house.w, y1 = y + house.h;
       s.quad([x, y1, 0.05], [x1, y1, 0.05], [x1, y, 0.05], [x, y, 0.05], TEX.plain, DARK, 1, 0.45);
       s.quad([x, y1, WALL], [x1, y1, WALL], [x1, y, WALL], [x, y, WALL], TEX.plain, look.roof);
@@ -280,6 +305,7 @@ export class DuelView {
   }
 
   #wall(s, b) {
+    if (b.kind === 'G') return; // giftStand chizadi
     if (b.kind === 'v') return van(s, b);
     if (b.kind === 't') return fir(s, b);
     if (b.kind === 'k') return sides(s, b, WALL, 2, [TEX.container], CONTAINERS[b.id % CONTAINERS.length]);
@@ -317,26 +343,12 @@ export class DuelView {
     const want = p.a ?? Math.atan2(game.pos.x - p.x, p.y - game.pos.y);
     const d = want - this.facing;
     this.facing += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14);
-    const at = { x: p.x, y: p.y, yaw: this.facing };
-    const flash = safe && Math.sin(performance.now() / 45) > 0;
-    const body = flash ? WHITE : rgb(game.peer.color);
-    const dark = body.map((c) => c * 0.62);
-    const swing = Math.sin(this.theirWalk) * 1.5;
-    s.flat(p.x, p.y, 0.25, 5.5, TEX.shadow, DARK, 0.75);
-    s.box(at, [-1.5, swing, 0], [2.2, 2.6, 4.8], dark);
-    s.box(at, [1.5, -swing, 0], [2.2, 2.6, 4.8], dark);
-    s.box(at, [0, 0, 4.6], [6, 3.6, 5.6], body);
-    s.box(at, [0, -2.4, 5.4], [3.6, 1.6, 4], DARK); // yelkadagi ballon
-    s.box(at, [-3.6, 0.8, 5.6], [1.6, 3.4, 4], dark);
-    s.box(at, [3.6, 1.2, 6.6], [1.6, 4.4, 2.2], dark);
-    s.box(at, [2.6, 3.9, 7.4], [1.2, 5.4, 1.3], DARK); // qurol
-    s.box(at, [2.6, 3.4, 8.7], [1.7, 1.7, 1.7], rgb(game.peer.color));
-    s.box(at, [0, 0.2, 10.4], [4, 4, 3.8], body);
-    s.box(at, [0, 2, 11.3], [3.4, 0.7, 1.7], DARK); // ko'zoynak
-    s.box(at, [-0.8, 2.3, 12.2], [1.1, 0.3, 0.4], GREY);
-    const paint = rgb(game.me.color);
-    const spots = [[-1.4, 1.85, 8], [1.2, 1.85, 6], [0.2, 1.85, 9], [-1.2, 1.85, 5.4], [1.9, 1.85, 8.2]];
-    for (let i = 0; i < stains; i++) s.box(at, spots[i % spots.length], [1.8, 0.3, 1.5], paint);
+    this.pace += (Math.min(1, step / Math.max(dt, 0.004) / 24) - this.pace) * Math.min(1, dt * 10);
+    s.flat(p.x, p.y, 0.45, 5, TEX.shadow, DARK, 0.7);
+    human(s, { x: p.x, y: p.y, yaw: this.facing }, {
+      color: rgb(game.peer.color), walk: this.theirWalk, pace: this.pace,
+      paint: [rgb(game.me.color), stains], flash: safe && Math.sin(performance.now() / 45) > 0,
+    });
   }
 
   /** Markazdagi taglik; vaqti kelsa, ustida bonus aylanadi. */
@@ -360,6 +372,41 @@ export class DuelView {
     if (!at || at.k < 1.2 || firstBlock(game.pos, game.arena.bonus, game.blocks)) return;
     if (wait > 5 || !game.bonus.kind) return;
     this.#text(g, wait > 0 ? String(wait) : BONUS[game.bonus.kind].slice(0, 2).join(' '), at.x, at.y, 15);
+  }
+
+  /** Jonlar: bo'laklarga bo'lingan chiziq. */
+  #lives(g, x, y, w, h, life) {
+    const n = this.game.arena.lives, gap = 3, one = (w - gap * (n - 1)) / n;
+    g.fillStyle = 'rgba(8,13,26,.8)';
+    g.fillRect(x - 2, y - 2, w + 4, h + 4);
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = i >= life ? 'rgba(132,149,194,.35)' : life === 1 ? '#ff5b5b' : life < n ? '#ffe14a' : '#35f28a';
+      g.fillRect(x + i * (one + gap), y, one, h);
+    }
+  }
+
+  /** Soatgacha masofa (devor ortidan ham ko'rinadi) va kim olayotgani. */
+  #giftLabel(g, t, w, h) {
+    const { pos, side, peer, theirs } = this.game;
+    if (t < this.game.gift.at - 5) return;
+    const away = this.game.gift.holder === 1 - side, mine = this.game.gift.holder === side;
+    const gift = away ? { ...this.game.gift, x: theirs.x, y: theirs.y } : this.game.gift;
+    const at = this.scene.project(gift.x, gift.y, away ? 22 : 15.5);
+    const far = Math.round(Math.hypot(gift.x - pos.x, gift.y - pos.y) / 4);
+    if (at && !mine) this.#text(g, far > 4 ? `⌚ ${far} m` : '⌚ Cartier Panthère', Math.min(w - 60, Math.max(far > 4 ? 30 : 75, at.x)), Math.max(230, at.y), 15);
+    if (gift.holder === null) return;
+    const k = Math.min(1, Math.max(0, (gift.held[gift.holder] + Math.max(0, t - gift.since)) / GIFT_TIME));
+    const bw = Math.min(250, w * 0.66), x = (w - bw) / 2, y = h * 0.56;
+    this.#text(g, mine ? `Soat sizda! Yana ${Math.ceil(GIFT_TIME * (1 - k))} soniya` : `Soat raqibda: ${peer.name}ni to‘xtating! ${Math.ceil(GIFT_TIME * (1 - k))}`, w / 2, y - 12, 15);
+    g.fillStyle = 'rgba(8,13,26,.8)';
+    g.beginPath();
+    g.roundRect(x - 3, y - 3, bw + 6, 18, 9);
+    g.fill();
+    g.fillStyle = mine ? '#35f28a' : '#ff5b5b';
+    g.beginPath();
+    g.roundRect(x, y, Math.max(12, bw * k), 12, 6);
+    g.fill();
+    if (mine) g.drawImage(watchArt(), x - 38, y - 27, 35, 56);
   }
 
   #text(g, text, x, y, size, align = 'center') {
@@ -394,7 +441,7 @@ export class DuelView {
       g.rotate(Math.PI);
     }
     g.scale(k, k);
-    const { house } = arena;
+    const { house } = arena, big = arena.w / 150; // belgilar xarita kattaligiga qaramaydi
     g.fillStyle = 'rgba(132,149,194,.25)';
     g.fillRect(house.x, house.y, house.w, house.h);
     for (const b of game.blocks) {
@@ -405,16 +452,22 @@ export class DuelView {
     const dot = (x, y, r, color) => {
       g.fillStyle = color;
       g.beginPath();
-      g.arc(x, y, r, 0, 7);
+      g.arc(x, y, r * big, 0, 7);
       g.fill();
     };
     if (bonus && t >= bonus.at) dot(arena.bonus.x, arena.bonus.y, 6 + Math.sin(performance.now() / 150) * 2, '#ffe14a');
+    const { gift } = game;
+    if (gift && gift.holder === null && t >= gift.at - 5) { // soat: miltillab turgan oq-qizil belgi
+      dot(gift.x, gift.y, 10 + Math.sin(performance.now() / 150) * 2, '#ffffff');
+      dot(gift.x, gift.y, 6.5, '#d3263c');
+    }
     if (game.known && !game.over) {
       dot(theirs.x, theirs.y, 9.5, '#ffffff');
       dot(theirs.x, theirs.y, 7, game.peer.color);
     }
     g.translate(pos.x, pos.y);
     g.rotate(game.yaw);
+    g.scale(big, big);
     g.fillStyle = game.me.color;
     g.strokeStyle = '#fff';
     g.lineWidth = 2.5;
@@ -428,15 +481,17 @@ export class DuelView {
     g.stroke();
     g.restore();
     const have = [game.shield[side] && '🛡️ qalqon', game.triple[side] > 0 && `🎯 ×${game.triple[side]}`].filter(Boolean);
-    have.forEach((text, i) => this.#text(g, text, -2, mh + 22 + i * 20, 14, 'left'));
+    this.#lives(g, -1, mh + 12, mw + 2, 9, game.life[side]);
+    have.forEach((text, i) => this.#text(g, text, -2, mh + 40 + i * 20, 14, 'left'));
     g.restore();
   }
 
   #label(g, p) {
     const { game, scene } = this;
-    const at = scene.project(p.x, p.y, 15.6);
+    const at = scene.project(p.x, p.y, 17.6);
     if (!at || !game.sees) return; // devor ortida ismi sotib qo'ymasin
     this.#text(g, game.peer.name, at.x, at.y, 13);
+    if (game.arena.lives) this.#lives(g, at.x - 21, at.y + 5, 42, 5, game.life[1 - game.side]);
   }
 
   #gun(g, w, h) {

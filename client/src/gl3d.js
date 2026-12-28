@@ -1,7 +1,8 @@
 // Kichkina 3D chizgich (WebGL2): faqat to'rtburchaklar, bitta rasm-atlas, tuman. Kutubxonasiz.
-const CELL = 128, INSET = 8, GRID = 4;
-export const TEX = { plain: 0, floor: 1, wall: 2, crate: 3, cracked: 4, splat: 5, ball: 6, fence: 7, shadow: 8, container: 9, windows: 10, windows2: 11, snow: 12, ice: 13, log: 14 };
-const NEAR = 0.8, FAR = 300;
+const CELL = 128, INSET = 8, GRID = 6, SHARP = 2; // SHARP: rasm shuncha marta aniqroq
+export const TEX = { plain: 0, floor: 1, wall: 2, crate: 3, cracked: 4, splat: 5, ball: 6, fence: 7, shadow: 8, container: 9, windows: 10, windows2: 11, snow: 12, ice: 13, log: 14,
+  grass: 15, brick: 16, cobble: 17, slate: 18, paper: 19, panel: 20, parquet: 21, marble: 22, hedge: 23, leaf: 24, facade: 25, books: 26, concrete: 27, ceiling: 28, rug: 29, art: 30, art2: 31, bark: 32, watch: 33, link: 34 };
+const NEAR = 0.8, FAR = 460;
 const FLOATS = 9; // x y z u v r g b a
 
 const VERT = `#version 300 es
@@ -27,8 +28,9 @@ void main() {
 
 function atlas() {
   const c = document.createElement('canvas');
-  c.width = c.height = CELL * GRID;
+  c.width = c.height = CELL * GRID * SHARP;
   const g = c.getContext('2d');
+  g.scale(SHARP, SHARP);
   const cell = (id, paint) => {
     g.save();
     g.translate((id % GRID) * CELL, Math.floor(id / GRID) * CELL);
@@ -52,8 +54,12 @@ function atlas() {
     g.arc(x, y, r, 0, 7);
     g.fill();
   };
+  /** Mayda dog'lar: yuzani jonlantiradi. */
+  const speckle = (colors, n, size) => {
+    for (let i = 0; i < n; i++) fill(colors[i % colors.length], (i * 53.7) % CELL, (i * 91.3 + i * i * 0.37) % CELL, size * (0.5 + i % 3 * 0.5), size);
+  };
   cell(TEX.plain, () => fill('#fff'));
-  cell(TEX.floor, () => { fill('#3a3f4b'); frame('#525967', 10); });
+  cell(TEX.floor, () => { fill('#3a3f4b'); speckle(['#444a58', '#333843', '#3f4553'], 260, 3); frame('#525967', 10); });
   cell(TEX.wall, () => {
     fill('#b9bcc4');
     fill('#a3a7b1', 0, 64, CELL, 64);
@@ -146,6 +152,232 @@ function atlas() {
       fill('#54361f', 0, y + 27, CELL, 5);
     }
   });
+  cell(TEX.grass, () => {
+    fill('#5f8646');
+    speckle(['#6d9650', '#537a3d', '#7aa359', '#5a8142'], 900, 2.4);
+    for (let i = 0; i < 240; i++) fill(i % 2 ? '#86ad60' : '#4c7038', (i * 37.3) % 128, (i * 71.9) % 128, 1, 5);
+  });
+  cell(TEX.brick, () => {
+    fill('#c9b8a4');
+    for (let row = 0; row < 8; row++) for (let i = -1; i < 4; i++) {
+      fill(['#a9604a', '#b56c52', '#9c5642', '#b0664f'][(row * 3 + i * 5 + 8) % 4], i * 32 + (row % 2) * 16 + 1.2, row * 16 + 1.2, 29.6, 13.6);
+    }
+    speckle(['rgba(255,235,210,.14)', 'rgba(60,20,10,.14)'], 240, 2);
+  });
+  cell(TEX.cobble, () => {
+    fill('#8b8478');
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const v = 176 + (i * 37 + j * 23) % 44;
+      g.fillStyle = `rgb(${v},${v - 6},${v - 18})`;
+      g.beginPath();
+      g.roundRect(i * 32 + 2 + (i * j % 3), j * 32 + 2, 28 - (j % 2) * 2, 28 - (i % 2) * 2, 7);
+      g.fill();
+    }
+    speckle(['rgba(255,255,255,.18)', 'rgba(50,40,30,.16)'], 260, 2);
+  });
+  cell(TEX.slate, () => {
+    fill('#38404f');
+    for (let row = 0; row < 6; row++) for (let i = -1; i < 5; i++) {
+      fill(['#56607a', '#4c566d', '#5f6a84'][(row + i * 2 + 6) % 3], i * 26 + (row % 2) * 13 + 1, row * 21.4 + 1, 24, 18);
+    }
+  });
+  cell(TEX.paper, () => { // gulqog'oz
+    fill('#efefef');
+    for (let x = 0; x < CELL; x += 32) fill('#e0e0e0', x, 0, 16, CELL);
+    g.fillStyle = '#cfcfcf';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const x = i * 32 + 8, y = j * 32 + 8 + (i % 2) * 16;
+      for (const [dx, dy] of [[0, -4], [4, 0], [0, 4], [-4, 0]]) disc(x + dx, y + dy, 2.6);
+    }
+  });
+  cell(TEX.panel, () => { // yog'och panel
+    fill('#e9e9e9');
+    fill('#ffffff', 0, 0, CELL, 14);
+    fill('#b9b9b9', 0, 14, CELL, 3);
+    fill('#c2c2c2', 0, 114, CELL, 14);
+    for (const x of [8, 72]) {
+      fill('#b4b4b4', x, 26, 48, 78);
+      fill('#f8f8f8', x + 3, 29, 45, 75);
+      fill('#dedede', x + 6, 32, 38, 68);
+    }
+  });
+  cell(TEX.parquet, () => {
+    for (let row = 0; row < 8; row++) for (let i = -1; i < 3; i++) {
+      const x = i * 64 + (row % 2) * 32;
+      fill(['#b98553', '#a87546', '#c28e5b', '#b07c4b'][(row * 3 + i * 5 + 8) % 4], x, row * 16, 64, 16);
+      fill('#6f4926', x, row * 16, 1.4, 16);
+      fill('rgba(80,45,18,.28)', x + 8, row * 16 + 5 + i % 3, 40, 1);
+    }
+    for (let y = 0; y < CELL; y += 16) fill('#7d532d', 0, y, CELL, 1.4);
+  });
+  cell(TEX.marble, () => {
+    fill('#ece7dd');
+    fill('#a39685', 0, 0, 64, 64);
+    fill('#a39685', 64, 64, 64, 64);
+    g.strokeStyle = 'rgba(255,255,255,.35)';
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 9; i++) {
+      g.beginPath();
+      g.moveTo(i * 17, 0);
+      g.bezierCurveTo(i * 17 + 30, 40, i * 17 - 30, 80, i * 17 + 14, 128);
+      g.stroke();
+    }
+    frame('rgba(90,75,60,.4)', 1);
+  });
+  const leaves = (base, colors, n, r) => () => {
+    fill(base);
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = colors[i % colors.length];
+      disc((i * 47.3) % 128, (i * 83.9 + i * i * 0.21) % 128, r * (0.6 + (i % 4) * 0.2));
+    }
+  };
+  cell(TEX.hedge, leaves('#35542f', ['#4c7a40', '#5d8f4c', '#3d6334', '#6ea158'], 420, 4.4));
+  cell(TEX.leaf, leaves('#9aa98a', ['#c8d8b0', '#e4f0cc', '#aebd98', '#f4ffdc'], 190, 7));
+  cell(TEX.facade, () => { // yoritilgan katta deraza, atrofi g'isht
+    fill('#a9604a');
+    for (let y = 0; y < CELL; y += 16) fill('#c9b8a4', 0, y, CELL, 2);
+    fill('#f3ead9', 22, 6, 84, 116);
+    fill('#d8cbb4', 16, 114, 96, 9);
+    const warm = g.createLinearGradient(0, 14, 0, 110);
+    warm.addColorStop(0, '#ffdf92');
+    warm.addColorStop(1, '#f0a950');
+    fill(warm, 30, 14, 68, 96);
+    g.fillStyle = 'rgba(150,60,50,.55)'; // pardalar
+    for (const [x, d] of [[30, 22], [98, -22]]) {
+      g.beginPath();
+      g.moveTo(x, 14);
+      g.lineTo(x + d, 14);
+      g.quadraticCurveTo(x + d, 70, x + d * 0.35, 110);
+      g.lineTo(x, 110);
+      g.fill();
+    }
+    fill('#f3ead9', 61, 14, 6, 96);
+    fill('#f3ead9', 30, 52, 68, 5);
+  });
+  cell(TEX.books, () => {
+    fill('#4a2e1c');
+    const spines = ['#8c3b34', '#35577a', '#c09a4a', '#4a7050', '#d9cdb4', '#6a4777', '#a8623a'];
+    for (let row = 0; row < 4; row++) {
+      fill('#2c1a10', 6, row * 31 + 5, 116, 25);
+      for (let x = 8, i = row * 3; x < 116; i++) {
+        const bw = 5 + (i * 7) % 6, tall = 17 + (i * 5) % 7;
+        fill(spines[i % 7], x, row * 31 + 30 - tall, bw - 1, tall);
+        fill('rgba(255,235,180,.5)', x + 1, row * 31 + 34 - tall, bw - 3, 1.6);
+        x += bw;
+      }
+    }
+  });
+  cell(TEX.concrete, () => { fill('#9a9ea4'); speckle(['#a8acb2', '#8d9197', '#a1a5ab'], 620, 3); frame('rgba(70,74,80,.5)', 1.2); });
+  cell(TEX.ceiling, () => { fill('#f4f4f4'); frame('#d6d6d6', 5); g.strokeStyle = '#e2e2e2'; g.lineWidth = 3; g.strokeRect(16, 16, 96, 96); });
+  cell(TEX.rug, () => {
+    fill('#ffffff');
+    frame('#f2dca6', 14);
+    g.strokeStyle = '#c9c9c9';
+    g.lineWidth = 4;
+    g.strokeRect(20, 20, 88, 88);
+    for (let i = 0; i < 9; i++) {
+      const x = 36 + (i % 3) * 28, y = 36 + Math.floor(i / 3) * 28;
+      g.fillStyle = i % 2 ? '#dcdcdc' : '#f6e2b0';
+      g.beginPath();
+      for (const [dx, dy] of [[0, -11], [11, 0], [0, 11], [-11, 0]]) g.lineTo(x + dx, y + dy);
+      g.fill();
+    }
+  });
+  cell(TEX.art, () => { // surat: tog' va quyosh
+    fill('#f0b98a');
+    g.fillStyle = '#fff1c4';
+    disc(88, 40, 15);
+    for (const [color, pts] of [['#8a7fa8', [0, 84, 40, 34, 78, 86]], ['#5f6a96', [44, 92, 92, 48, 128, 90]]]) {
+      g.fillStyle = color;
+      g.beginPath();
+      for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+      g.fill();
+    }
+    fill('#5d8059', 0, 84, CELL, 44);
+    fill('#85a875', 0, 84, CELL, 6);
+  });
+  cell(TEX.art2, () => { // surat: poyga mashinasi
+    fill('#33506e');
+    fill('#e7c987', 0, 82, CELL, 46);
+    g.fillStyle = '#c8493c';
+    g.beginPath();
+    g.roundRect(20, 62, 88, 24, 9);
+    g.fill();
+    g.beginPath();
+    g.roundRect(42, 44, 42, 24, 9);
+    g.fill();
+    fill('#bfe3f2', 48, 50, 30, 12);
+    g.fillStyle = '#1b1d24';
+    disc(40, 88, 11);
+    disc(88, 88, 11);
+  });
+  cell(TEX.watch, () => { // siferblat va toshli hoshiya. Rasm chetidan INSET qirqiladi
+    fill('#c9d0da');
+    g.fillStyle = '#9aa3b2';
+    g.beginPath();
+    g.roundRect(9, 9, 110, 110, 16);
+    g.fill();
+    const gem = (x, y) => {
+      g.fillStyle = '#ffffff';
+      disc(x, y, 3.3);
+      g.fillStyle = '#b9cdf0';
+      disc(x + 0.9, y + 0.9, 1.7);
+      g.fillStyle = '#ffffff';
+      disc(x - 0.8, y - 0.8, 0.9);
+    };
+    for (let i = 0; i < 13; i++) {
+      const at = 21 + i * 7.17;
+      for (const [x, y] of [[at, 15], [at, 113], [15, at], [113, at]]) gem(x, y);
+    }
+    g.fillStyle = '#f7f4ec';
+    g.beginPath();
+    g.roundRect(21, 21, 86, 86, 7);
+    g.fill();
+    g.strokeStyle = '#2a2d36';
+    g.lineWidth = 0.7;
+    g.strokeRect(44, 44, 40, 40);
+    g.strokeRect(47, 47, 34, 34);
+    g.setLineDash([1.2, 1.6]);
+    g.lineWidth = 2.6;
+    g.strokeRect(45.5, 45.5, 37, 37);
+    g.setLineDash([]);
+    g.fillStyle = '#15171d';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((n, i) => {
+      const a = i * Math.PI / 6, sx = Math.sin(a), sy = -Math.cos(a), k = 32 / Math.max(Math.abs(sx), Math.abs(sy));
+      g.save();
+      g.translate(64 + sx * k, 64 + sy * k);
+      g.rotate(i > 3 && i < 9 ? a + Math.PI : a);
+      g.font = '700 14px Georgia, "Times New Roman", serif';
+      g.fillText(n, 0, 0, 17);
+      g.restore();
+    });
+    g.strokeStyle = '#1d2f8f';
+    g.lineCap = 'round';
+    for (const [a, len, width] of [[-0.95, 14, 3.4], [0.95, 23, 2.4]]) {
+      g.lineWidth = width;
+      g.beginPath();
+      g.moveTo(64, 64);
+      g.lineTo(64 + Math.sin(a) * len, 64 - Math.cos(a) * len);
+      g.stroke();
+    }
+    g.fillStyle = '#1d2f8f';
+    disc(64, 64, 3.4);
+  });
+  cell(TEX.link, () => { // jilolangan po'lat halqalar, g'isht terimi kabi
+    fill('#4b5361');
+    for (let col = 0; col < 5; col++) for (let row = -1; row < 3; row++) {
+      const x = 8 + col * 22.4, y = row * 56 + (col % 2) * 28 + 8;
+      const steel = g.createLinearGradient(x, y, x + 20, y + 52);
+      for (const [at, c] of [[0, '#ffffff'], [0.35, '#c4ccd8'], [0.6, '#8f99aa'], [1, '#e9edf3']]) steel.addColorStop(at, c);
+      g.fillStyle = steel;
+      g.beginPath();
+      g.roundRect(x + 0.8, y + 1.5, 20.6, 53, 4);
+      g.fill();
+    }
+  });
+  cell(TEX.bark, () => { fill('#f0e4d8'); for (let i = 0; i < 40; i++) fill(i % 2 ? '#c9b49f' : '#a48d78', (i * 41) % 128, (i * 67) % 90, 3, 40); });
   cell(TEX.shadow, () => {
     const soft = g.createRadialGradient(64, 64, 10, 64, 64, 54);
     soft.addColorStop(0, 'rgba(255,255,255,1)');
@@ -165,7 +397,7 @@ class Scene3D {
   constructor() {
     this.canvas = document.createElement('canvas');
     this.fog = [0.13, 0.12, 0.2];
-    this.data = new Float32Array(FLOATS * 6 * 900);
+    this.data = new Float32Array(FLOATS * 6 * 2600);
     this.still = new Float32Array(0); // o'zgarmaydigan qismi: maydon va devorlar
     this.gl = this.canvas.getContext('webgl2', { antialias: true, alpha: true });
     if (!this.gl) return;
@@ -209,7 +441,7 @@ class Scene3D {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas());
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 3); // undan maydasida qo'shni rasmlar aralashadi
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 4); // undan maydasida qo'shni rasmlar aralashadi
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -219,7 +451,7 @@ class Scene3D {
   /** paint() chizgan hamma narsa bir marta videokartaga yuklanadi va har kadrda chiziladi. */
   bake(paint) {
     const live = this.data;
-    this.data = new Float32Array(FLOATS * 6 * 4000);
+    this.data = new Float32Array(FLOATS * 6 * 16000);
     this.n = 0;
     paint();
     this.still = this.data.slice(0, this.n * FLOATS);
@@ -235,7 +467,7 @@ class Scene3D {
     const k = Math.min(dpr, 2);
     const cw = Math.round(w * k), ch = Math.round(h * k);
     if (this.canvas.width !== cw || this.canvas.height !== ch) Object.assign(this.canvas, { width: cw, height: ch });
-    const fy = Math.min(1.5 * w / h, 1.3);
+    const fy = Math.min(1.34 * w / h, 1.3);
     Object.assign(this, { w, h, eye, cos: Math.cos(yaw), sin: Math.sin(yaw), fy, fx: fy * h / w, up: 1 - 2 * horizon, n: 0 });
   }
 
@@ -251,7 +483,7 @@ class Scene3D {
     };
   }
 
-  /** 4 burchak: chap-past, o'ng-past, o'ng-tepa, chap-tepa */
+  /** 4 burchak: chap-past, o'ng-past, o'ng-tepa, chap-tepa. light: bitta son yoki har burchakka alohida [4] */
   quad(a, b, c, d, tex, [r, g, bl], light = 1, alpha = 1) {
     if ((this.n + 6) * FLOATS > this.data.length) return;
     const size = CELL * GRID;
@@ -261,15 +493,15 @@ class Scene3D {
     const pts = [a, b, c, d];
     let i = this.n * FLOATS;
     for (const j of [0, 1, 2, 0, 2, 3]) {
-      const p = pts[j];
+      const p = pts[j], l = light[j] ?? light;
       this.data[i++] = p[0];
       this.data[i++] = p[1];
       this.data[i++] = p[2];
       this.data[i++] = uv[j][0];
       this.data[i++] = uv[j][1];
-      this.data[i++] = r * light;
-      this.data[i++] = g * light;
-      this.data[i++] = bl * light;
+      this.data[i++] = r * l;
+      this.data[i++] = g * l;
+      this.data[i++] = bl * l;
       this.data[i++] = alpha;
     }
     this.n += 6;

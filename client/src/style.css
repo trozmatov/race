@@ -194,8 +194,11 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 /* O'yin turi */
 .games button:first-child { grid-column: 1 / -1; }
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.games button { min-height: 46px; padding: 4px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-weight: 700; font-size: 15px; }
-.games button[aria-pressed="true"] { border-color: var(--yellow); background: #2d2a14; }
+.maps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.maps button:first-child { grid-column: 1 / -1; }
+#solo-maps button { min-height: 64px; font-size: 17px; }
+.games button, .maps button { min-height: 46px; padding: 4px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-weight: 700; font-size: 15px; }
+.games button[aria-pressed="true"], .maps button[aria-pressed="true"] { border-color: var(--yellow); background: #2d2a14; }
 .solo { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
 .solo .btn { padding: 6px; }
 
@@ -210,12 +213,12 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 .duel-side em { position: absolute; left: 28px; top: 40px; font: normal 38px/1 system-ui, sans-serif; }
 .duel-side.right em { left: auto; right: 0; }
 .duel-side b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.duel-side span { display: flex; gap: 4px; margin-top: 4px; }
-.duel-side i { width: 11px; height: 11px; border-radius: 50%; background: rgba(12, 18, 36, .7); }
+.duel-side span { display: flex; gap: 3px; margin-top: 4px; }
+.duel-side i { flex: 0 1 11px; min-width: 4px; aspect-ratio: 1; border-radius: 50%; background: rgba(12, 18, 36, .7); }
 .duel-side i.on { background: var(--c); box-shadow: 0 0 8px var(--c); }
 .duel-side.right { text-align: right; }
 .duel-side.right span { flex-direction: row-reverse; }
-#duel-clock { min-width: 46px; text-align: center; font: 400 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+#duel-clock { min-width: 46px; text-shadow: 0 0 5px #080d1a, 0 1px 3px #080d1a, 0 0 2px #080d1a; text-align: center; font: 400 24px/1 var(--display); font-variant-numeric: tabular-nums; }
 #duel-clock.hot { color: var(--yellow); font-size: 20px; }
 .duel-pad {
   position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; height: calc(142px + env(safe-area-inset-bottom));
@@ -342,3 +345,22 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 @media (prefers-reduced-motion: reduce) {
   .hud-big.pop { animation-duration: .01s; opacity: 1; animation-fill-mode: none; }
 }
+
+/* Soatning rasmi: olganda kartochka, yutganda butun ekran */
+.prize { position: absolute; left: 50%; top: calc(186px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 18px 8px 10px; border-radius: 18px; border: 2px solid #e2b650; background: rgba(7, 11, 22, .92); width: max-content; max-width: calc(100vw - 24px); animation: prize .35s ease-out; }
+.prize i { display: none; }
+.prize canvas { height: 112px; aspect-ratio: 5 / 8; }
+.prize p { margin: 0; text-align: left; }
+.prize b { display: block; font: 400 22px/1.15 var(--display); color: var(--yellow); }
+.prize span { font-weight: 700; }
+.prize.won { inset: 0; transform: none; width: auto; max-width: none; flex-direction: column; justify-content: center; border: 0; border-radius: 0; padding: 16px; overflow: hidden; background: radial-gradient(circle at 50% 45%, #4a3a12, #0a0f1d 70%); }
+.prize.won i { display: block; position: absolute; left: 50%; top: 45%; width: 200vmax; height: 200vmax; margin: -100vmax; background: repeating-conic-gradient(rgba(255, 225, 74, .17) 0 9deg, transparent 9deg 20deg); -webkit-mask: radial-gradient(circle, #000, transparent 42%); mask: radial-gradient(circle, #000, transparent 42%); animation: rays 24s linear infinite; }
+.prize.won canvas { position: relative; height: min(58vh, 130vw); filter: drop-shadow(0 12px 30px #000); animation: sway 2.6s ease-in-out infinite alternate; }
+.prize.won p { position: relative; text-align: center; }
+.prize.won b { font-size: clamp(26px, 8vw, 40px); }
+.prize.won span { font-size: 20px; }
+.result-watch { display: block; height: 170px; aspect-ratio: 5 / 8; margin: 0 auto; }
+@keyframes prize { from { opacity: 0; } }
+@keyframes rays { to { transform: rotate(1turn); } }
+@keyframes sway { from { transform: perspective(700px) rotateY(-24deg); } to { transform: perspective(700px) rotateY(24deg); } }
+@media (prefers-reduced-motion: reduce) { .prize, .prize i, .prize canvas { animation: none !important; } }

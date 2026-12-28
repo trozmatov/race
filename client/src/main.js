@@ -15,7 +15,7 @@ import { Renderer } from './render.js';
 import { Replay } from './replay.js';
 import { resultImage, shareImage } from './share.js';
 import {
-  $, checkProfile, colorName, hexOf, initGames, initHome, initPickers, notice, paintGames, paintLobby, paintMute, paintResult, paintSoloResult, paintVibration,
+  $, checkProfile, colorName, hexOf, initGames, initHome, initMaps, initPickers, notice, paintGames, paintLobby, paintMaps, paintMute, paintResult, paintSoloResult, paintVibration,
   paintPicker, picture, profile, setInvite, show,
 } from './ui.js';
 
@@ -77,7 +77,8 @@ function finale(times, reveal) {
 
 /** Kompyuter raqib: mahorati sizning oxirgi natijangizga moslashadi. */
 let botSkill = 0.55;
-let soloMap = Math.floor(Math.random() * 1000);
+let soloMap = -1; // navbat: birinchisi Qasr
+let soloPick = null; // tanlangan xarita; null: navbat bilan
 let soloTheme = Math.floor(Math.random() * THEMES.length);
 let soloTitles = [];
 let duelSkill = 0.2;
@@ -131,7 +132,7 @@ function celebrate(won) {
 function soloDuel(rival) {
   show('duel');
   const game = race = new DuelGame({
-    renderer, hud, mode: soloGame, map: ++soloMap, seed: Math.floor(Math.random() * 2 ** 31), side: 0, startAt: Date.now() + COUNTDOWN_MS,
+    renderer, hud, mode: soloGame, map: (soloGame === 'boyoq' ? soloPick : null) ?? ++soloMap, seed: Math.floor(Math.random() * 2 ** 31), side: 0, startAt: Date.now() + COUNTDOWN_MS,
     clock: () => Date.now(), me: toRacer(profile), peer: toRacer(rival), bot: duelSkill,
     onEnd: (winner) => setTimeout(() => {
       if (race !== game) return;
@@ -142,10 +143,11 @@ function soloDuel(rival) {
       endRace();
       paintSoloResult({
         me: profile, bot: rival, mine: { hits: players[0].hits }, theirs: { hits: players[1].hits }, won, titles: soloTitles,
-        game: soloGame, hint: won ? 'Keyingi safar Robot aniqroq otadi.' : 'Shar kelayotganda yo‘nalishni o‘zgartiring!',
+        game: soloGame, gift: game.host.by === 'gift',
+        hint: won ? 'Keyingi safar Robot aniqroq otadi.' : game.host.by ? 'Soat raqibdami? U mini-xaritada ko‘rinadi: quvib yetib, 3 jonini tugating.' : 'Shar kelayotganda yo‘nalishni o‘zgartiring!',
       });
       celebrate(won);
-    }, 1200),
+    }, game.host.by === 'gift' ? 3400 : 1200),
   });
 }
 
@@ -315,7 +317,7 @@ socket.on('peer:left', ({ name, reason, wasRacing }) => {
     + (wasRacing ? ' O‘yin to‘xtatildi.' : '');
   notice('lobby-notice', text);
   replay?.finish(); // natija ochilib ulgursin
-  $('result-car').hidden = $('result-games').hidden = true;
+  $('result-car').hidden = $('result-maps').hidden = $('result-games').hidden = true;
   if (result) { // shartni o'qib ulgursin: natija ekranida qoldiramiz
     result = null;
     freezeForfeit();
@@ -344,7 +346,9 @@ $('home-form').addEventListener('submit', async (e) => {
   notice('home-notice', '');
   if (action === 'btn-solo' || action === 'btn-solo-duel') {
     soloGame = action === 'btn-solo' ? 'poyga' : 'boyoq';
-    return startSolo();
+    if (soloGame === 'poyga') return startSolo();
+    paintMaps(soloPick);
+    return show('maps');
   }
 
   const joining = action !== 'btn-create';
@@ -453,7 +457,7 @@ async function copyInvite() {
 $('btn-vibro').onclick = () => paintVibration(toggleVibration());
 $('btn-mute').onclick = () => paintMute(toggleMute());
 for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, unlockAudio);
-document.addEventListener('click', (e) => { if (e.target.closest('.btn, .swatch, .picker button, .games button')) sound.click(); });
+document.addEventListener('click', (e) => { if (e.target.closest('.btn, .swatch, .picker button, .games button, .maps button')) sound.click(); });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && socket.connected) syncClock(3);
 });
@@ -472,7 +476,15 @@ initGames((id) => {
   soloGame = id;
   paintGames(id);
   $('result-car').hidden = id !== 'poyga';
+  $('result-maps').hidden = id !== 'boyoq';
 });
+initMaps((map, box) => {
+  if (room && !solo) return socket.emit('map', map);
+  soloPick = map;
+  paintMaps(map);
+  if (box === 'solo-maps') startSolo(); // robot bilan: tanlash bilan boshlanadi
+});
+$('btn-maps-back').onclick = () => show('home');
 paintMute(isMuted());
 paintVibration(isVibrating());
 $('btn-vibro').hidden = !canVibrate;

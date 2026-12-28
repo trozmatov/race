@@ -1,8 +1,9 @@
 import { REACT_GAP, REACTIONS } from '../../shared/constants.js';
 import {
-  AMMO, aim, aimCone, BALL, ballAt, BODY, BONUS_FIRST, buildArena, Duel, firstBlock, flyBall, Magazine, move, spread, TRIPLE_SHOTS,
+  AMMO, aim, aimCone, BALL, ballAt, BODY, BONUS_FIRST, buildArena, Duel, firstBlock, flyBall, GIFT_AT, GIFT_TIME, Magazine, move, spread, TRIPLE_SHOTS,
 } from '../../shared/duel.js';
 import { DuelBot } from '../../shared/duelbot.js';
+import { Paths } from '../../shared/path.js';
 import { sound } from './audio.js';
 import { DuelView } from './duelview.js';
 import { buzz } from './haptics.js';
@@ -13,6 +14,8 @@ const SEND_HZ = 30;
 const TURN = 0.0095; // radian / piksel
 const AUTO_TURN = 2.8; // radian/s: ko'z raqibga o'zi buriladigan eng katta tezlik
 const AUTO_WAIT = 0.7; // soniya: o'zi qaragandan keyin avtomatik burilish shuncha kutadi
+const LOST_WAIT = 1; // soniya: raqib devor ortiga o'tsa, shuncha vaqt hali o'sha tomonga qaraydi
+const ROUTE_GAP = 0.3; // soniya: raqibga yo'l shuncha vaqtda qayta topiladi
 const KEY_TURN = 2.4; // radian/s, klaviaturada
 const SPOT_TIME = 1.6; // soniya: otgan raqib mini-xaritada shuncha ko'rinib turadi
 const PEER_DELAY = 0.1; // sherik harakatini silliqlash zaxirasi
@@ -34,7 +37,9 @@ export class DuelGame {
     this.shotAt = this.sawAt = -9;
     this.shield = [false, false];
     this.triple = [0, 0];
+    this.life = [this.arena.lives, this.arena.lives];
     this.bonus = this.arena.bonus ? { kind: null, at: BONUS_FIRST } : null;
+    this.gift = this.arena.gift ? { ...this.arena.gift, at: GIFT_AT, holder: null, since: 0, held: [0, 0] } : null;
     this.path = [];
     this.magazine = new Magazine();
     this.balls = [];
@@ -42,7 +47,9 @@ export class DuelGame {
     this.safe = [0, 0];
     this.over = false;
     this.input = { x: 0, y: 0, turn: 0, fire: false, looking: false };
-    this.lookedAt = -9;
+    this.lookedAt = this.seenAt = this.routeAt = -9;
+    this.paths = this.arena.big && new Paths(this.arena);
+    this.way = null; // raqibga olib boradigan yo'ldagi eng yaqin joy
     this.shots = 0;
     this.reactions = {};
     this.reactedAt = 0;
@@ -79,8 +86,8 @@ export class DuelGame {
     return (this.clock() - this.startAt) / 1000;
   }
 
-  #resume({ hits, at, blocks, safe, ammo, shield, triple, bonus }) {
-    Object.assign(this, { shield, triple, bonus });
+  #resume({ hits, at, blocks, safe, ammo, shield, triple, bonus, gift, life }) {
+    Object.assign(this, { shield, triple, bonus, gift, life });
     this.hits = hits;
     this.safe = safe;
     this.pos = { x: at[this.side].x, y: at[this.side].y };
@@ -100,11 +107,23 @@ export class DuelGame {
     if (!this.over) this.yaw += angle;
   }
 
+  /** Ko'z qayerga burilsin: raqib ko'rinmasa, unga (soat chiqqan bo'lsa, soatga) olib boradigan eshik yoki yo'lakka. */
+  #interest(t) {
+    if (!this.paths || t - this.seenAt < LOST_WAIT) return this.theirs;
+    const goal = this.gift && this.gift.holder === null && t > this.gift.at - 3 ? this.gift : this.theirs; // soat chiqqan bo'lsa, yo'l unga
+    if (t - this.routeAt > ROUTE_GAP) {
+      this.routeAt = t;
+      this.way = this.paths.ahead(this.pos, goal);
+    }
+    const { way, pos } = this;
+    return way && Math.hypot(way.x - pos.x, way.y - pos.y) > 4 ? way : this.theirs;
+  }
+
   /** Ko'z raqib tomonga o'zi buriladi; o'yinchi o'zi qarayotgan bo'lsa, aralashmaydi. */
   #follow(t, dt) {
     if (this.input.looking || this.input.turn) this.lookedAt = t;
     if (t - this.lookedAt < AUTO_WAIT) return;
-    const at = this.#bearing(this.theirs);
+    const at = this.#bearing(this.#interest(t));
     const off = Math.atan2(Math.sin(at - this.yaw), Math.cos(at - this.yaw));
     const step = Math.min(AUTO_TURN, Math.abs(off) * 7) * dt;
     this.turn(Math.sign(off) * Math.min(Math.abs(off), step));
@@ -121,12 +140,13 @@ export class DuelGame {
     const off = Math.atan2(Math.sin(at - this.yaw), Math.cos(at - this.yaw));
     const was = this.locked && this.lastBearing;
     this.sees = !firstBlock(pos, theirs, this.blocks);
+    if (this.sees) this.seenAt = t;
     const dist = Math.hypot(theirs.x - pos.x, theirs.y - pos.y);
     this.locked = this.sees && dist < (this.arena.range ?? Infinity) && Math.abs(off) < aimCone(dist);
     if (this.arena.big) {
       const heard = t - this.shotAt < SPOT_TIME;
       if (this.sees && (Math.abs(off) < 1.1 || dist < 22 || heard)) this.sawAt = t;
-      this.known = heard || t - this.sawAt < 0.4;
+      this.known = heard || this.gift?.holder === 1 - this.side || t - this.sawAt < 0.4;
     }
     if (this.locked && was !== false) this.yaw += Math.atan2(Math.sin(at - was), Math.cos(at - was)) * 0.55;
     this.lastBearing = at;
@@ -212,6 +232,24 @@ export class DuelGame {
       if (mine) sound.pickup();
       else sound.weak();
       if (mine) buzz('shift');
+    } else if (e.type === 'gift') {
+      const was = this.gift.holder;
+      const { holder, since, held, x, y } = e, mine = holder === this.side;
+      Object.assign(this.gift, { holder, since, held, x, y });
+      if (holder === null) {
+        this.dropped = was === this.side;
+        if (!this.dropped) this.hud.toast('Soat tushib qoldi, tez oling!');
+        return sound.weak();
+      }
+      if (mine) {
+        this.hud.prize('Soat sizda!', `Qoching! ${Math.ceil(GIFT_TIME - held[holder])} soniya saqlang`);
+        sound.pickup();
+      } else {
+        this.hud.toast(`${this.peer.name} soatni oldi! Quvib yeting!`);
+        sound.weak();
+      }
+      this.view.burst(x, y, ['#ffe14a', '#ffffff', '#bfe3ff'], 26);
+      buzz(mine ? 'shift' : 'photo');
     } else if (e.type === 'block') {
       this.shield[e.side] = false;
       this.safe[e.side] = e.safe;
@@ -230,6 +268,7 @@ export class DuelGame {
     } else if (e.type === 'hit') {
       const lost = e.side !== this.side;
       this.hits = e.hits;
+      this.life = e.life;
       this.safe[1 - e.side] = e.safe;
       this.balls = this.balls.filter((b) => b.id !== e.id);
       const at = lost ? this.pos : this.theirs;
@@ -244,6 +283,7 @@ export class DuelGame {
         buzz('shift');
       }
       if (e.to) this.#sendBack(1 - e.side, e.to);
+      else if (lost && this.arena.lives && e.life[this.side] === 1) this.hud.toast('Bitta joningiz qoldi!');
       const left = this.arena.hits - Math.max(...e.hits);
       if (left === 1) this.hud.toast(e.hits[this.side] >= e.hits[1 - this.side] ? 'Yana bitta kerak!' : 'Ehtiyot bo‘ling: raqibga bitta qoldi!');
       // Robot ham jim turmaydi
@@ -253,14 +293,18 @@ export class DuelGame {
       this.over = true;
       this.balls = [];
       const won = e.winner === this.side;
-      this.hud.big(e.winner === null ? 'DURANG!' : won ? 'YUTDINGIZ!' : 'TUGADI!');
+      if (e.by === 'gift') {
+        if (won) this.hud.prize('Cartier Panthère sizniki!', 'YUTDINGIZ!', true);
+        else this.hud.toast(`Soatni ${this.peer.name} olib ketdi!`);
+      }
+      this.hud.big(won && e.by === 'gift' ? '' : e.winner === null ? 'DURANG!' : won ? 'YUTDINGIZ!' : 'TUGADI!');
       sound.finish();
       buzz('finish');
       this.onEnd?.(e.winner);
     }
   }
 
-  /** Bo'yoq tekkan o'yinchi raqibdan uzoqdagi joyga qaytadi (katta xarita). */
+  /** Joni tugagan o'yinchi raqibdan uzoqdagi joyga qaytadi (katta xarita). */
   #sendBack(side, to) {
     if (side !== this.side) {
       this.path = [to];
@@ -272,7 +316,8 @@ export class DuelGame {
     this.yaw = this.#bearing(this.arena.bonus);
     this.shotAt = this.sawAt = -9;
     this.view.jump();
-    this.hud.toast('Bo‘yoq tegdi! Boshqa joydasiz.');
+    this.hud.toast(this.dropped ? 'Yiqildingiz, soat tushib qoldi!' : 'Yiqildingiz! Boshqa joydan davom eting.');
+    this.dropped = false;
   }
 
   #color(side) {
@@ -296,6 +341,11 @@ export class DuelGame {
 
   /** Bonus chiqqanini bir marta aytadi. */
   #announce(t) {
+    const { gift } = this;
+    if (gift && !this.over) {
+      if (!this.giftTold && t >= gift.at && t < gift.at + 1) this.hud.toast('Soatni birinchi bo‘lib oling!');
+      this.giftTold = t >= gift.at;
+    }
     const { bonus } = this;
     if (!bonus || this.over || t < bonus.at || this.told === bonus.at) return;
     this.told = bonus.at;

@@ -14,6 +14,7 @@ export const DEFAULT_TIMING = {
   duelTick: 30, // jang hakami shuncha ms da bir hisoblaydi
   duelLag: 100, // va shuncha ms orqadan: xabari yo'lda bo'lgan chap berish ham hisobga olinadi
   duelEnd: 1200, // oxirgi bo'yoq tekkanini ko'rib ulgurishsin
+  giftEnd: 3400, // soat bilan yutilganda: rasmini tomosha qilishsin
 };
 
 /**
@@ -34,7 +35,9 @@ export class Room {
     this.staked = false; // hozirgi poyga "ikki karra yoki hech narsa"mi
     this.cupOver = false; // oxirgi poyga kubokni hal qildi
     this.theme = randomInt(THEMES.length);
-    this.map = randomInt(1000); // jang xaritasi: har safar keyingisi
+    this.mapPick = null; // tanlangan xarita; null: navbat bilan
+    this.turn = -1; // navbat: birinchisi Qasr
+    this.map = 0; // hozirgi jang xaritasi
     this.deck = new Deck();
   }
 
@@ -115,6 +118,14 @@ export class Room {
     this.broadcastState();
   }
 
+  /** Jang xaritasi: raqami yoki null (navbat bilan). Almashsa, ikkalasi qaytadan rozi bo'ladi. */
+  setMap(map) {
+    if (this.phase === 'racing' || this.forfeit?.open || map === this.mapPick) return;
+    this.mapPick = map;
+    for (const p of this.players) p.ready = false;
+    this.broadcastState();
+  }
+
   // --- Poyga ---
 
   setReady(player, ready) {
@@ -165,13 +176,13 @@ export class Room {
   }
 
   #startDuel() {
-    this.map++;
+    this.map = (this.game === 'boyoq' ? this.mapPick : null) ?? ++this.turn;
     const duel = new Duel(this.race.seed, {
       mode: this.game, map: this.map,
       lag: this.timing.duelLag / 1000,
       onEvent: (e) => {
         this.emit('duel:event', e);
-        if (e.type === 'end') this.finishTimer = setTimeout(() => this.#endRace(), this.timing.duelEnd).unref();
+        if (e.type === 'end') this.finishTimer = setTimeout(() => this.#endRace(), e.by === 'gift' ? this.timing.giftEnd : this.timing.duelEnd).unref();
       },
     });
     this.race.duel = duel;
@@ -256,6 +267,7 @@ export class Room {
     this.result = {
       winnerId: winner?.id ?? null, cup: this.cupOver, game: this.game,
       hits: duel && Object.fromEntries(this.players.map((p, i) => [p.id, duel.players[i].hits])),
+      gift: duel?.by === 'gift', // g'olib soatni olib yutgan
       titles: Object.fromEntries(this.players.map((p, i) => [p.id, titles[i]])),
       times: Object.fromEntries(this.players.map((p) => [p.id, p.finish])),
     };
@@ -292,7 +304,7 @@ export class Room {
 
   publicState() {
     return {
-      code: this.code, phase: this.phase, game: this.game,
+      code: this.code, phase: this.phase, game: this.game, map: this.mapPick,
       forfeit: this.phase === 'result' ? this.forfeit?.view() ?? null : null,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, color: p.color, car: p.car, ready: p.ready, score: p.score, cups: p.cups,

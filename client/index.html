@@ -53,6 +53,15 @@
     </form>
   </main>
 
+  <!-- ROBOT BILAN JANG: XARITA -->
+  <main class="screen" id="screen-maps" hidden>
+    <section class="panel">
+      <h2>Xaritani tanlang</h2>
+      <div class="maps" id="solo-maps" role="group" aria-label="Xarita"></div>
+      <button class="btn plain" id="btn-maps-back">Orqaga</button>
+    </section>
+  </main>
+
   <!-- XONA -->
   <main class="screen" id="screen-lobby" hidden>
     <section class="panel">
@@ -67,16 +76,18 @@
       </div>
       <div class="players" data-players></div>
       <div class="games" role="group" aria-label="O‘yin turi"></div>
+      <div class="maps" id="lobby-maps" role="group" aria-label="Xarita"></div>
       <div class="picker" id="lobby-car"></div>
       <button class="btn green" id="btn-ready">Tayyorman</button>
       <p class="hint" id="lobby-hint"></p>
       <ul class="tips" data-game="boyoq">
-        <li><b>Uchta katta xarita</b> navbat bilan: omborxona, tungi shahar, qorli maydon. Raqibni topib, <b>7 marta</b> bo‘yoq tekkizing.</li>
-        <li>Chap tomon: yurish. Ko‘zingiz raqib tomonga <b>o‘zi buriladi</b>, devor ortida bo‘lsa ham.</li>
+        <li>Xaritani <b>o‘zingiz tanlang</b> yoki navbat bilan o‘ynang. Pastak narsalar (divan, stol, deraza) ustidan otsa bo‘ladi. Raqibga <b>9 marta</b> bo‘yoq tekkizgan yutadi.</li>
+        <li>Chap tomon: yurish. Ko‘zingiz raqibga <b>o‘zi buriladi</b>. U ko‘rinmasa, unga olib boradigan <b>eshik yoki yo‘lakni</b> ko‘rsatadi.</li>
         <li>Nishon <b>sariq</b> bo‘ldimi? <b>OTISH</b>! Atrofga qarash uchun o‘ng tomonni suring.</li>
         <li>Mini-xaritada raqib faqat <b>ko‘ringanda yoki otganda</b> chiqadi.</li>
+        <li><b>⌚ Cartier Panthère</b> jang boshidan turadi. Tegsangiz, qo‘lingizga o‘tadi: <b>20 soniya</b> saqlab qochsangiz, jangni <b>darhol yutasiz</b>! 3 joningiz tugasa, soat tushib qoladi.</li>
         <li>Markazda <b>🛡️ qalqon</b> va <b>🎯 uch tomonga otish</b> navbat bilan chiqadi.</li>
-        <li>Bo‘yoq tekkan o‘yinchi raqibdan uzoqroq joyga qaytadi.</li>
+        <li>Sizda <b>3 jon</b> bor. Tugasa, raqibdan uzoqroq joydan yangi jonlar bilan davom etasiz.</li>
         <li>Kim avval <b>3 marta yutsa, kubok</b> uniki. Kubokni yutqazganga og‘ir shart!</li>
       </ul>
       <ul class="tips" data-game="tezkor">
@@ -143,6 +154,7 @@
     <p class="hud-banner" id="hud-banner" role="status" hidden></p>
     <div class="hud-big" id="hud-big" aria-live="assertive"></div>
     <p class="hud-toast" id="hud-toast"></p>
+    <div class="prize" id="prize" role="status" hidden><i></i><canvas></canvas><p><b></b><span></span></p></div>
   </div>
 
   <!-- FOTO-FINISH -->
@@ -154,6 +166,7 @@
   <!-- NATIJA -->
   <main class="screen" id="screen-result" hidden>
     <section class="panel">
+      <canvas class="result-watch" id="result-watch" aria-label="Cartier Panthère soati" role="img" hidden></canvas>
       <h2 id="result-title"></h2>
       <div class="players" id="result-times"></div>
       <div class="score" id="result-score"><span></span><strong></strong></div>
@@ -175,6 +188,7 @@
       </div>
       <p class="notice" id="result-notice" role="status" hidden></p>
       <div class="games" id="result-games" role="group" aria-label="O‘yin turi"></div>
+      <div class="maps" id="result-maps" role="group" aria-label="Xarita"></div>
       <div class="picker" id="result-car"></div>
       <button class="btn green" id="btn-again">Yana bir bor</button>
       <p class="hint" id="result-hint"></p>
