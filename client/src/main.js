@@ -5,6 +5,8 @@ import { COUNTDOWN_MS, PHOTO_FINISH_MS, THEMES } from '../../shared/constants.js
 import { duelTitles, pickTitles } from '../../shared/titles.js';
 import { isMuted, sound, toggleMute, unlockAudio } from './audio.js';
 import { ArcherGame } from './archergame.js';
+import { paintVars, QUALITY, quality } from './archerstyle.js';
+import { ArcherBackdrop, warmUp } from './archerview.js';
 import { DuelGame } from './duelgame.js';
 import { freezeForfeit, initForfeit } from './forfeit.js';
 import { canVibrate, isVibrating, toggleVibration } from './haptics.js';
@@ -17,7 +19,7 @@ import { closeRing, initRing, paintRing } from './ring.js';
 import { Replay } from './replay.js';
 import { resultImage, shareImage } from './share.js';
 import {
-  $, checkProfile, colorName, hexOf, initGames, initHome, initMaps, initPickers, notice, paintGames, paintLobby, paintMaps, paintMute, paintResult, paintSoloResult, paintVibration,
+  $, checkProfile, colorName, hexOf, initGames, initHome, initMaps, initPickers, initQuality, notice, paintGames, paintLobby, paintMaps, paintMute, paintResult, paintSoloResult, paintVibration,
   paintPicker, picture, profile, setInvite, show,
 } from './ui.js';
 
@@ -29,6 +31,9 @@ let result = null;
 let myId = null;
 let unsentFinish = null; // server tasdiqlamagan marra vaqti
 let solo = false;
+const backdrop = new ArcherBackdrop(renderer); // kamon natijasi ortidagi manzara
+paintVars(document.body);
+initQuality(quality, QUALITY);
 let soloGame = 'poyga';
 
 // --- Chizish sikli: poyga bo'lmasa, menyu ortida yo'l sekin yuradi ---
@@ -39,6 +44,7 @@ function loop(now) {
   last = now;
   if (replay) replay.frame(dt);
   else if (race) race.frame(dt);
+  else if (document.body.dataset.game === 'kamon' && document.body.dataset.screen === 'result') backdrop.draw(dt, now / 1000);
   else {
     if (!renderer.effects.calm) idleD += dt * 9;
     renderer.draw({ d: idleD, now: now / 1000, dt });
@@ -93,6 +99,7 @@ function startSolo() {
     id: 'bot', name: 'Robot', color: profile.color === 'yashil' ? 'olov' : 'yashil',
     car: CARS[Math.floor(Math.random() * CARS.length)].id,
   };
+  document.body.dataset.game = soloGame;
   if (soloGame !== 'poyga') return soloDuel(rival);
   show('race');
   race = new Race({
@@ -132,7 +139,6 @@ function celebrate(won) {
 }
 
 function soloDuel(rival) {
-  document.body.dataset.game = soloGame;
   show('duel');
   const archer = soloGame === 'kamon', Game = archer ? ArcherGame : DuelGame;
   const game = race = new Game({
@@ -156,7 +162,6 @@ function soloDuel(rival) {
 }
 
 function startDuel(info, me, peer) {
-  document.body.dataset.game = info.game;
   show('duel');
   race = new (info.game === 'kamon' ? ArcherGame : DuelGame)({
     renderer, hud, mode: info.game, map: info.map, seed: info.seed, side: info.side, startAt: info.startAt, clock: serverNow, resume: info.duel,
@@ -178,6 +183,7 @@ function startOnline(info) {
   const me = room.players.find((p) => p.id === myId);
   const peer = room.players.find((p) => p.id !== myId);
   if (!me || !peer) return;
+  document.body.dataset.game = info.game;
   if (info.game !== 'poyga') return startDuel(info, me, peer);
   show('race');
   race = new Race({
@@ -233,6 +239,7 @@ function applyState(state) {
   }
   if (state.phase === 'lobby') {
     paintLobby(state, myId);
+    if (state.game === 'kamon') setTimeout(warmUp, 250);
   } else if (state.phase === 'result' && result) {
     paintResult(state, result, myId);
     paintRing(state, myId);

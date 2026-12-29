@@ -142,6 +142,7 @@ export class ArcherGame extends Bout {
       if (e.side === this.side) return;
       this.foe.duck(e.t, LINGER);
       this.arrows.push(e);
+      this.view.foeShoot();
       sound.twang(0.45);
     } else if (e.type === 'hit') this.#hit(e);
     else if (e.type === 'end') {
@@ -163,7 +164,7 @@ export class ArcherGame extends Bout {
     if (e.zone === 'balloon') {
       this.popped.push(e.id);
       const b = arrow ? arrowAt(arrow, e.t) : { x: 0, y: 0, z: 15 };
-      this.view.burst(b, ['#ff5a3c', '#ffe14a', '#ffffff'], 34);
+      this.view.popBalloon(b, mine);
       this.hud.toast(mine ? 'Shar yorildi: +1' : `${this.peer.name} sharni yordi!`);
       sound.pop();
     } else {
@@ -174,7 +175,7 @@ export class ArcherGame extends Bout {
       if (worn.length > 6) worn.shift();
       sound.stick();
       if (mine) {
-        this.view.burst({ x: victim.x(e.t) + e.dx, y: this.side ? DIST / 2 : -DIST / 2, z: e.dz }, [this.me.color, '#ffffff'], 26);
+        this.view.hitFoe(victim.x(e.t) + e.dx, e.dz, e.zone === 'head', e.points);
         this.hud.toast(e.zone === 'head' ? 'Boshidan! +2' : 'Tegdi! +1');
         buzz('shift');
       } else {
@@ -238,6 +239,7 @@ export class ArcherGame extends Bout {
         if (!o.waits && p.z < wallAt(p.x) && Math.abs(p.x) < 24) {
           this.stuck.push({ ...o, at: at - 3 / Math.abs(o.vy) });
           if (this.stuck.length > 14) this.stuck.shift();
+          this.view.wall(p, o.side);
           sound.stick();
           return false;
         }

@@ -92,6 +92,22 @@ export function initPickers(onPick) {
 }
 
 /** O'yin turi tugmalari (xona va natija). onPick(id) */
+/** Kamon grafikasi: Avto yoki qo'lda tanlangan daraja. Faqat shu o'yinda ko'rinadi */
+export function initQuality(quality, levels) {
+  const paint = () => {
+    for (const b of document.querySelectorAll('.grafika button')) b.setAttribute('aria-pressed', b.value === (quality.picked ?? ''));
+  };
+  for (const box of document.querySelectorAll('.grafika')) {
+    box.append(Object.assign(document.createElement('span'), { textContent: 'Grafika' }));
+    for (const [id, { name }] of [['', { name: 'Avto' }], ...Object.entries(levels)]) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', value: id, textContent: name });
+      b.addEventListener('click', () => { quality.pick(id); paint(); });
+      box.append(b);
+    }
+  }
+  paint();
+}
+
 export function initGames(onPick) {
   for (const box of document.querySelectorAll('.games')) {
     box.replaceChildren(...GAMES.map((game) => {
@@ -106,6 +122,7 @@ export function initGames(onPick) {
 }
 
 export function paintGames(id) {
+  document.body.dataset.game = id;
   for (const b of document.querySelectorAll('.games button')) b.setAttribute('aria-pressed', b.dataset.game === id);
   for (const list of document.querySelectorAll('.tips')) list.hidden = list.dataset.game !== id;
 }

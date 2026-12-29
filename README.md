@@ -93,6 +93,8 @@ Xonada **🎨 Bo‘yoq jangi** (katta xarita) yoki **⚡ Tezkor jang** (kichik m
 - Halqa to‘lguncha tortilsa, o‘q nishon markaziga boradi, chala tortilgani pastga tushadi. 2,6 soniyadan ko‘p ushlansa, qo‘l titraydi.
 - Shamol har 9 soniyada o‘zgaradi va o‘qni yonga suradi. Yo‘nalishi tepadagi belgi va bayroqlarda ko‘rinadi.
 - Gavda 1, bosh 2, uchib o‘tgan shar 1 ochko. 10 ochko yoki 90 soniya; teng bo‘lsa, birinchi tekkizgan yutadi. Tekkan o‘yinchi 1 soniya tura olmaydi.
+- Grafika: Avto, Past, O‘rta yoki Yuqori. Xonada va natija ekranida tanlanadi. Avto telefonda O‘rta, kompyuterda Yuqoridan boshlaydi va sekinlashsa, o‘zi pasaytiradi.
+- Ranglar, yorug‘lik, effektlar va grafika darajalari `client/src/archerstyle.js` da.
 - Qoidalar va hakam `shared/archery.js` da: serverda ham, robot bilan o‘yinda ham shu kod ishlaydi.
 
 ### Uzuk
@@ -145,7 +147,13 @@ client/
   src/duelgame.js  bitta bo‘yoq jangi
   src/bout.js      jang va kamonning umumiy qismi: ismlar, vaqt, reaksiyalar
   src/archergame.js  bitta kamon o‘yini
-  src/archerview.js  minoralar va kamonni chizish
+  src/archerview.js  kamon sahnasi, kamera va ekrandagi belgilar
+  src/archerstyle.js kamon ranglari, yorug‘ligi va grafika sozlamalari
+  src/archergl.js    kamon chizuvchisi: shaderlar, soyalar, shakllar
+  src/archertex.js   kod bilan chizilgan teksturalar
+  src/archerworld.js minoralar, o‘rmon, o‘t, tepaliklar
+  src/archerman.js   kamonchi, kamon va o‘q
+  src/archerfx.js    zarralar va ball yozuvlari
   src/duelview.js  jangni o‘yinchi ko‘zi bilan chizish
   src/human.js     raqibning odam qiyofasi
   src/watch.js     sovg‘a soat (3D)
