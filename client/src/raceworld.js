@@ -29,7 +29,7 @@ function neonFrame(g, x, y0, y1, z0, z1, c) {
   for (const [a, b, p, q] of [[y0, y1, z0, z0 + 0.35], [y0, y1, z1 - 0.35, z1], [y0, y0 + 0.35, z0, z1], [y1 - 0.35, y1, z0, z1]]) g.block(x - 0.3, x, a, b, p, q, 0.05);
 }
 function building(seed, w, deep, tall, neon) {
-  const g = new Geo(3000), L = 28; // rasm: 4 qavat, 4 deraza
+  const g = new Geo(3000); // rasm: 4 qavat, 4 deraza (28 m)
   g.paint(mix([0.62, 0.66, 0.85], WHITE, hash(seed) * 0.4), MAT.windows, TINT);
   const levels = Math.max(1, Math.round((tall - 6) / 7)), top = 6 + levels * 7, off = Math.floor(hash(seed) * 4) / 4;
   const wall = (a, b, n, len) => {
@@ -68,7 +68,7 @@ function building(seed, w, deep, tall, neon) {
   if (seed % 2) { g.paint(neon, MAT.plain, glow(2.4)); g.block(-1.9, -0.4, w / 2 - 2.2, w / 2 - 1.8, 9, Math.min(top - 3, 24), 0.1); }
   return g;
 }
-function streetLamp() {
+export function streetLamp() {
   const g = new Geo(1500);
   g.paint(C.steel);
   g.lathe(0, 0, [[0, 0.5], [0.8, 0.45], [1, 0.22], [13.5, 0.16]], 8);
@@ -79,7 +79,7 @@ function streetLamp() {
   g.block(-5.9, -4.1, -0.38, 0.38, 14.7, 14.86, 0.03);
   return g;
 }
-function roundTree(leaf, tall = 11, r = 4.2, soil = false) {
+export function roundTree(leaf, tall = 11, r = 4.2, soil = false) {
   const g = new Geo(6000);
   if (soil) { g.paint([0.5, 0.52, 0.6], MAT.concrete); g.block(-1.5, 1.5, -1.5, 1.5, 0, 0.8, 0.12); }
   g.paint(C.bark, MAT.bark);
@@ -96,7 +96,7 @@ function roundTree(leaf, tall = 11, r = 4.2, soil = false) {
   }
   return g;
 }
-function fir(snowy, seed) {
+export function fir(snowy, seed) {
   const g = new Geo(6000), tall = 17 + seed * 4;
   g.paint(C.bark, MAT.bark);
   g.lathe(0, 0, [[-1.5, 0.8], [4, 0.6]], 6, 2, 6);
@@ -116,13 +116,13 @@ const rockMesh = (color, mat, seed, r) => {
   g.skin([[-0.4, 0.95], [0.25, 1.05], [0.75, 0.75], [1.05, 0.3]].map(([z, k], j) => Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283, q = r * k * (0.72 + hash(seed + i * 3 + j) * 0.5); return [Math.cos(a) * q, Math.sin(a) * q * 0.8, z * r * (0.8 + hash(seed + i) * 0.35)]; })), { reps: 3, tall: 7, sharp: 0.82 });
   return g;
 };
-function snowRock() {
+export function snowRock() {
   const g = rockMesh([0.42, 0.46, 0.56], MAT.concrete, 5, 3.6);
   g.paint(C.snow, MAT.snow);
   g.lathe(0, 0, [[2.6, 2.5], [3.6, 2.3], [4.3, 0.1]], 10);
   return g;
 }
-function snowman() {
+export function snowman() {
   const g = new Geo(4000), ball = (z, r) => g.lathe(0, 0, [-1, -0.85, -0.5, 0, 0.5, 0.85, 1].map((t) => [z + t * r, Math.sqrt(Math.max(0.0003, 1 - t * t)) * r]), 16);
   g.paint(C.snow, MAT.snow);
   ball(1.7, 2); ball(4.4, 1.5); ball(6.7, 1.1);
@@ -160,7 +160,7 @@ function cabin() {
   g.block(6, 8, 2.4, 4.4, 7, 13.4, 0.1, 8);
   return g;
 }
-function pole() { // qor yo'lidagi qizil-oq belgi
+export function pole() { // qor yo'lidagi qizil-oq belgi
   const g = new Geo(700);
   for (let i = 0; i < 5; i++) { g.paint(i % 2 ? C.white : C.red); g.lathe(0, 0, [[i * 0.95 - 0.5, 0.2], [i * 0.95 + 0.45, 0.2]], 7); }
   g.lathe(0, 0, [[4.2, 0.2], [4.3, 0.01]], 7);

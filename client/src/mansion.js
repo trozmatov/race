@@ -1,10 +1,13 @@
 // "Qasr" xaritasining ko'rinishi: hovli, qasrning tashqarisi va xonalari. Hammasi bir marta chizilib, videokartaga yuklanadi.
-import { rgb, TEX } from './gl3d.js';
-import { prism, sides } from './shapes.js';
+import { LAMP } from './build.js';
+import { carGeo } from './racecars.js';
+import { roundTree } from './raceworld.js';
+import { rgb } from './stage.js';
+import { MAT as TEX } from './textures.js';
 
-const DOOR = 17, SILL = 7, FLOOR2 = 23, TOP = 46; // eshik tepasi, deraza osti, ikkinchi qavat, tom osti
-const WHITE = [1, 1, 1], TRIM = rgb('#efe6d4'), WOOD = rgb('#7a4a2b'), WOOD2 = rgb('#99643c'), DARK = rgb('#20242e'), LAMP = rgb('#ffd98a');
-const STONE = rgb('#cfc8ba'), BRONZE = rgb('#8d7a4e'), GOLD = rgb('#e2b650'), LEAF = rgb('#8fb56a'), TYRE = rgb('#17191f'), GLASS = rgb('#27385f');
+const DOOR = 17, SILL = 7, TOP = 46; // eshik tepasi, deraza osti, tom osti
+const WHITE = [1, 1, 1], BRICK = [1, 1.02, 1.02], TRIM = rgb('#efe6d4'), WOOD = rgb('#7a4a2b'), WOOD2 = rgb('#99643c'), DARK = rgb('#20242e');
+const STONE = rgb('#cfc8ba'), BRONZE = rgb('#8d7a4e'), GOLD = rgb('#e2b650'), LEAF = rgb('#8fb56a');
 
 // Xona: pol [rasm, rang], devor rangi, panel rangi, shift rangi
 const ROOMS = {
@@ -17,26 +20,41 @@ const ROOMS = {
   garaj: { floor: [TEX.concrete, WHITE], wall: rgb('#b9bfc6'), panel: rgb('#8d959f'), roof: rgb('#a7adb5') },
 };
 const SOFAS = ['#4f7f72', '#9c5664', '#5d6fa3'].map((c) => rgb(c));
-const CARS = ['#8c98a8', '#3f5a52', '#a08c62', '#6d5a78'].map((c) => rgb(c));
+const CARS = ['#c8ccd4', '#3f7a62', '#c9a24a', '#8a4a58'].map((c) => rgb(c));
 
 const inside = (r, x, y) => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3];
 
+/** Xona chiroqlari: o'rtasidan uzoqlashgan sari xiralashadi */
+function roomLamp({ house, rooms }) {
+  const { x: hx, y: hy, w: hw, h: hh } = house, spots = rooms.map((r) => ({
+    r, cx: r[0] + r[2] / 2, reach: r[4] === 'zal' ? 40 : 30, power: r[4] === 'garaj' ? 0.72 : 0.92, cys: r[4] === 'zal' ? [112, 150, 188] : [r[1] + r[3] / 2],
+  }));
+  return (x, y, z) => {
+    if (x < hx + 1.5 || x > hx + hw - 1.5 || y < hy + 1.5 || y > hy + hh - 1.5 || z > 43) return 0;
+    let best = 0.2;
+    for (const { r, cx, reach, power, cys } of spots) {
+      if (x < r[0] - 2.5 || x > r[0] + r[2] + 2.5 || y < r[1] - 2.5 || y > r[1] + r[3] + 2.5) continue;
+      for (const cy of cys) best = Math.max(best, 0.16 + power * 0.62 * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (reach * reach) * 1.6));
+    }
+    return best;
+  };
+}
+
 export const QASR = {
-  sky: ['#2f4d86', '#f3b27a'], fog: [0.62, 0.46, 0.42], floor: [TEX.grass, rgb('#c6d6b0'), 0.95],
-  fence: [18, 18, [TEX.hedge], rgb('#7f9f74')], clouds: true,
+  lamp: roomLamp,
+  mood: 'jangQasr', floor: [TEX.grass, rgb('#a9b86c')],
+  fence: [18, 9, TEX.hedge, rgb('#8fae78')],
   build(s, arena) {
     const { w, h, house, rooms, blocks, decor } = arena;
-    const tile = (x, y, tw, th, z, tex, color, step = 10, light = () => 1) => {
+    const tile = (x, y, tw, th, z, tex, color, step = 10) => {
       const nx = Math.max(1, Math.round(tw / step)), ny = Math.max(1, Math.round(th / step)), dx = tw / nx, dy = th / ny;
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const x0 = x + i * dx, y0 = y + j * dy, x1 = x0 + dx, y1 = y0 + dy;
-        s.quad([x0, y1, z], [x1, y1, z], [x1, y0, z], [x0, y0, z], tex, color, [light(x0, y1), light(x1, y1), light(x1, y0), light(x0, y0)]);
+        s.quad([x0, y1, z], [x1, y1, z], [x1, y0, z], [x0, y0, z], tex, color);
       }
     };
-    const glow = (x, y, r, a = 0.35, z = 0.16) => s.flat(x, y, z, r, TEX.shadow, LAMP, a);
-    const shade = (x, y, r, a = 0.5, z = 0.12) => s.flat(x, y, z, r, TEX.shadow, DARK, a);
     const box = (x, y, z, bw, bh, tall, color, tex) => s.box({ x, y }, [0, 0, z], [bw, bh, tall], color, tex);
-    const under = (x, y, tw, th, z) => tile(x, y, tw, th, z, TEX.ceiling, TRIM, 9, () => 0.66); // ayvonning osti soyada
+    const under = (x, y, tw, th, z) => tile(x, y, tw, th, z, TEX.concrete, TRIM, 9); // ayvonning osti soyada
     const both = (paint) => { for (const f of [(y) => y, (y) => h - y]) paint(f); };
 
     // --- Hovli: tosh yo'laklar va chiroqlar ---
@@ -49,24 +67,16 @@ export const QASR = {
       path(196, 0, 32, 150, TEX.concrete, rgb('#a59c92'));
       path(22, 95, 14, 18);
     });
-    // binodan tushgan soya
-    for (const y of [70, h - 78]) s.quad([33, y + 8, 0.08], [197, y + 8, 0.08], [197, y, 0.08], [33, y, 0.08], TEX.plain, DARK, 1, 0.22);
 
     // --- Pol va shiftlar ---
     tile(36, 78, 158, 144, 0.1, TEX.parquet, WOOD2, 12);
-    const lit = (r) => { // xona o'rtasidagi chiroqdan uzoqlashgan sari qorong'iroq
-      const cx = r[0] + r[2] / 2, reach = r[4] === 'zal' ? 46 : 36;
-      const cys = r[4] === 'zal' ? [112, 150, 188] : [r[1] + r[3] / 2];
-      return (x, y) => 0.62 + 0.46 * Math.exp(-Math.min(...cys.map((cy) => (x - cx) ** 2 + (y - cy) ** 2)) / (reach * reach) * 2);
-    };
-    const lights = new Map(rooms.map((r) => [r, lit(r)]));
     for (const r of rooms) {
-      const [x, y, rw, rh, name, tall] = r, look = ROOMS[name], light = lights.get(r);
-      tile(x, y, rw, rh, 0.14, look.floor[0], look.floor[1], 8, light);
-      tile(x, y, rw, rh, tall, TEX.ceiling, look.roof, 11, (a, b) => light(a, b) * 0.95);
-      if (look.rug && name !== 'zal') tile(x + 9, y + 9, rw - 18, rh - 18, 0.2, TEX.rug, rgb(look.rug), 40, light);
+      const [x, y, rw, rh, name, tall] = r, look = ROOMS[name];
+      tile(x, y, rw, rh, 0.14, look.floor[0], look.floor[1], 8);
+      tile(x, y, rw, rh, tall, TEX.plain, look.roof, 11);
+      if (look.rug && name !== 'zal') tile(x + 9, y + 9, rw - 18, rh - 18, 0.2, TEX.rug, rgb(look.rug), 40);
     }
-    tile(107, 86, 16, 128, 0.2, TEX.rug, rgb(ROOMS.zal.rug), 16, lights.get(rooms[0]));
+    tile(107, 86, 16, 128, 0.2, TEX.rug, rgb(ROOMS.zal.rug), 16);
     tile(98, 134, 34, 32, 0.24, TEX.rug, rgb('#c9963f'), 40);
 
     // --- Devorlar: har bo'lak qaysi xonaga qarasa, o'shaning ko'rinishini oladi ---
@@ -76,30 +86,25 @@ export const QASR = {
     const at = (list, x, y) => list.find((b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
     const strip = (a, b, n, z0, z1) => {
       const mx = (a[0] + b[0]) / 2 + n[0], my = (a[1] + b[1]) / 2 + n[1];
-      const quad = (lo, hi, tex, color, l0, l1) => s.quad([...a, lo], [...b, lo], [...b, hi], [...a, hi], tex, color, [l0[0], l0[1], l1[1], l1[0]]);
+      const quad = (lo, hi, tex, color) => s.quad([...a, lo], [...b, lo], [...b, hi], [...a, hi], tex, color);
       if (at(gaps, mx, my)) { // eshik yoki deraza yoni
-        if (z0 < DOOR) quad(z0, Math.min(z1, DOOR), TEX.plain, TRIM, [0.75, 0.75], [0.85, 0.85]);
+        if (z0 < DOOR) quad(z0, Math.min(z1, DOOR), TEX.plain, TRIM);
         return;
       }
       if (at(walls, mx, my)) return;
       const room = rooms.find((r) => inside(r, mx, my));
       const rows = [];
       if (room) {
-        const look = ROOMS[room[4]], light = lights.get(room), side = n[0] ? 0.86 : 1;
-        const l = [light(...a) * side, light(...b) * side], low = l.map((v) => v * 0.78);
-        rows.push([0, SILL, TEX.panel, look.panel, low, l], [SILL, 22, TEX.paper, look.wall, l, l.map((v) => v * 0.94)]);
-        if (room[5] > 22) rows.push([22, room[5], TEX.paper, look.wall, l, low]);
+        const look = ROOMS[room[4]];
+        rows.push([0, SILL, TEX.panel, look.panel], [SILL, 22, TEX.paper, look.wall]);
+        if (room[5] > 22) rows.push([22, room[5], TEX.paper, look.wall]);
       } else {
-        const side = n[0] ? 0.8 : 0.97, l = [side, side], low = [side * 0.72, side * 0.72];
         const window = Math.round((n[0] ? my : mx) / 9.5) % 2;
-        rows.push(
-          [0, 5, TEX.wall, STONE, low, l], [5, FLOOR2, TEX.brick, WHITE, l, l],
-          [FLOOR2, 27, TEX.brick, WHITE, l, l], [27, 41, window ? TEX.facade : TEX.brick, WHITE, l, l], [41, TOP, TEX.brick, WHITE, l, low],
-        );
+        rows.push([0, 5, TEX.slab, STONE], [5, 27, TEX.brick, BRICK], [27, 41, window ? TEX.facade : TEX.brick, window ? WHITE : BRICK], [41, TOP, TEX.brick, BRICK]);
       }
-      for (const [lo, hi, tex, color, l0, l1] of rows) {
+      for (const [lo, hi, tex, color] of rows) {
         const zlo = Math.max(lo, z0), zhi = Math.min(hi, z1);
-        if (zhi > zlo) quad(zlo, zhi, tex, color, l0, l1);
+        if (zhi > zlo) quad(zlo, zhi, tex, color);
       }
     };
     const wall = (b, z0, z1) => {
@@ -180,13 +185,11 @@ export const QASR = {
     });
     both((f) => { // kirish ayvoni: ustunlar, soyabon, zinasimon yo'lak
       for (const x of [101, 129]) {
-        prism(s, x, f(70), [[0, 2.4], [1.5, 2.4], [1.6, 1.6], [19, 1.4], [19.1, 2.3], [20.5, 2.3]], 10, TRIM);
-        shade(x, f(70), 4);
+        s.prism(x, f(70), [[0, 2.4], [1.5, 2.4], [1.6, 1.6], [19, 1.4], [19.1, 2.3], [20.5, 2.3]], 10, TRIM);
       }
       box(115, f(73), 20.5, 36, 11, 2, TRIM);
       under(97, f(73) - 5.5, 36, 11, 20.45);
       box(115, f(73), 22.5, 33, 9, 1.2, rgb('#cfc4ad'));
-      glow(115, f(72), 17, 0.5);
       for (const x of [98.5, 131.5]) { // eshik yonidagi fonuslar
         box(x, f(76.8), 12, 1.6, 1.4, 3, LAMP);
         box(x, f(76.8), 15, 2.2, 2, 0.6, DARK);
@@ -202,9 +205,8 @@ export const QASR = {
     }
     for (const y of [112, h / 2, h - 112]) {
       box(115, y, 35, 0.4, 0.4, 7, GOLD);
-      prism(s, 115, y, [[32, 0.4], [33, 1.2], [34, 0.6], [35, 3.6], [35.6, 3.6], [35.7, 0.5]], 10, GOLD);
+      s.prism(115, y, [[32, 0.4], [33, 1.2], [34, 0.6], [35, 3.6], [35.6, 3.6], [35.7, 0.5]], 10, GOLD);
       for (let i = 0; i < 8; i++) box(115 + Math.cos(i * 0.785) * 3.3, y + Math.sin(i * 0.785) * 3.3, 35.6, 0.6, 0.6, 1.8, LAMP);
-      glow(115, y, 26, 0.3, 0.28);
     }
     const picture = (x, y, n, tex, pw = 9, z = 11, tall = 8) => { // n: devor normali
       const ex = -n[1] * pw / 2, ey = n[0] * pw / 2;
@@ -224,31 +226,29 @@ export const QASR = {
     for (const r of rooms) if (r[4] !== 'zal') { // shift chirog'i
       const x = r[0] + r[2] / 2, y = r[1] + r[3] / 2;
       if (r[4] === 'garaj') for (const k of [-10, 10]) box(x, y + k, 21, 18, 1.6, 0.8, WHITE);
-      else prism(s, x, y, [[18.5, 3.4], [20.5, 2], [21.9, 0.8]], 10, LAMP);
-      glow(x, y, 17, 0.26, 0.26);
+      else s.prism(x, y, [[18.5, 3.4], [20.5, 2], [21.9, 0.8]], 10, LAMP);
     }
 
     // --- Mebel, daraxt, mashina ---
     for (const b of blocks) {
       const x = b.x + b.w / 2, y = b.y + b.h / 2, up = y < h / 2 ? 1 : -1;
-      if ('fTCcoBQpy'.includes(b.kind)) shade(x, y, Math.max(b.w, b.h) * 0.72, 0.45, 0.3);
       if (b.kind === 'g') {
-        sides(s, b, 15, 1, [TEX.hedge], rgb('#93b583'));
+        s.sides(b, 15, TEX.hedge, rgb('#93b583'), 1);
       } else if (b.kind === 'p') {
-        prism(s, x, y, [[0, 3], [2.4, 3], [2.5, 2.2], [19, 1.9], [19.1, 2.8], [21, 2.8]], 12, TRIM);
-        prism(s, x, y, [[22.6, 1.9], [39, 1.7], [39.1, 2.6], [42, 2.6]], 10, TRIM);
+        s.prism(x, y, [[0, 3], [2.4, 3], [2.5, 2.2], [19, 1.9], [19.1, 2.8], [21, 2.8]], 12, TRIM);
+        s.prism(x, y, [[22.6, 1.9], [39, 1.7], [39.1, 2.6], [42, 2.6]], 10, TRIM);
       } else if (b.kind === 'Q') { // haykal: g'olib, qo'lida kubok
         box(x, y, 0, 9, 9, 2, STONE);
-        box(x, y, 2, 7.4, 7.4, 6, STONE, TEX.wall);
+        box(x, y, 2, 7.4, 7.4, 6, STONE, TEX.slab);
         box(x, y, 8, 8.4, 8.4, 1, STONE);
         for (const k of [-1, 1]) box(x + k * 1.1, y, 9, 1.7, 2, 5, BRONZE);
-        prism(s, x, y, [[14, 2], [19, 2.8], [20.4, 1]], 8, BRONZE);
-        prism(s, x, y, [[20.4, 1], [21.4, 1.7], [23, 1.6], [24, 0.6]], 8, BRONZE);
+        s.prism(x, y, [[14, 2], [19, 2.8], [20.4, 1]], 8, BRONZE);
+        s.prism(x, y, [[20.4, 1], [21.4, 1.7], [23, 1.6], [24, 0.6]], 8, BRONZE);
         box(x - 2.8, y, 14.5, 1.2, 1.4, 5, BRONZE);
         box(x + 2.8, y, 18, 1.2, 1.4, 7, BRONZE);
-        prism(s, x + 2.8, y, [[25, 0.7], [26, 0.6], [28.6, 1.9]], 8, GOLD);
+        s.prism(x + 2.8, y, [[25, 0.7], [26, 0.6], [28.6, 1.9]], 8, GOLD);
       } else if (b.kind === 'B') { // kitob javoni; oshxona va garajda ham
-        sides(s, b, 18, 1, [TEX.books], WHITE);
+        s.sides(b, 18, TEX.books, WHITE, 1);
         box(x, y, 18, b.w + 0.8, b.h + 0.8, 0.8, WOOD);
       } else if (b.kind === 'f') {
         const color = SOFAS[b.id % SOFAS.length];
@@ -262,20 +262,20 @@ export const QASR = {
       } else if (b.kind === 'T') {
         box(x, y, 5.4, b.w, b.h, 0.9, WOOD2, TEX.parquet);
         for (const i of [-1, 1]) for (const j of [-1, 1]) box(x + i * (b.w / 2 - 0.9), y + j * (b.h / 2 - 0.9), 0, 1, 1, 5.4, WOOD);
-        prism(s, x, y, [[6.3, 0.8], [7.4, 1.3], [8.3, 0.7]], 8, rgb('#5f86b8'));
-        prism(s, x + 0.2, y, [[8.3, 0.6], [9, 1.4], [9.8, 0.8]], 7, rgb('#d8688a'));
+        s.prism(x, y, [[6.3, 0.8], [7.4, 1.3], [8.3, 0.7]], 8, rgb('#5f86b8'));
+        s.prism(x + 0.2, y, [[8.3, 0.6], [9, 1.4], [9.8, 0.8]], 7, rgb('#d8688a'));
       } else if (b.kind === 'C') {
         box(x, y, 0, b.w, b.h, 6.6, TRIM, TEX.panel);
         box(x, y, 6.6, b.w + 0.6, b.h + 0.6, 0.6, rgb('#5a6472'));
-        prism(s, x - 6, y, [[7.2, 1.5], [9.2, 1.5]], 9, rgb('#c0563f'));
+        s.prism(x - 6, y, [[7.2, 1.5], [9.2, 1.5]], 9, rgb('#c0563f'));
         box(x + 5, y, 7.25, 5, 3, 0.1, DARK);
       } else if (b.kind === 'c') car(s, b);
       else if (b.kind === 'o') {
         const water = rgb('#5fb4dc');
-        prism(s, x, y, [[0, 10], [4, 10], [4.1, 10.6], [5, 10.6], [5.05, 8.8], [3.6, 8.8]], 18, STONE);
-        prism(s, x, y, [[3.6, 8.8], [3.7, 0.1]], 18, water);
-        prism(s, x, y, [[3.6, 1.6], [6.4, 1], [7, 3.8], [7.6, 3.8], [7.5, 0.1]], 12, STONE);
-        prism(s, x, y, [[7.5, 0.8], [9.4, 0.3]], 8, rgb('#c9ecfb'));
+        s.prism(x, y, [[0, 10], [4, 10], [4.1, 10.6], [5, 10.6], [5.05, 8.8], [3.6, 8.8]], 18, STONE);
+        s.prism(x, y, [[3.6, 8.8], [3.7, 0.1]], 18, water);
+        s.prism(x, y, [[3.6, 1.6], [6.4, 1], [7, 3.8], [7.6, 3.8], [7.5, 0.1]], 12, STONE);
+        s.prism(x, y, [[7.5, 0.8], [9.4, 0.3]], 8, rgb('#c9ecfb'));
         for (let i = 0; i < 8; i++) { // sachragan suv
           const c = Math.cos(i * 0.785), k = Math.sin(i * 0.785);
           for (const [d, z] of [[2.2, 8.6], [3.8, 7.6], [4.9, 5.6]]) box(x + c * d, y + k * d, z, 0.5, 0.5, 0.9, rgb('#c9ecfb'));
@@ -286,9 +286,8 @@ export const QASR = {
     }
     both((f) => { // hovli chiroqlari (to'siq emas, ingichka)
       for (const [x, y] of [[96, 34], [134, 34], [34, 70], [196, 70], [28, 119], [84, 22], [146, 22]]) {
-        prism(s, x, f(y), [[0, 0.9], [1.4, 0.4], [16, 0.3]], 6, DARK);
-        prism(s, x, f(y), [[16, 0.8], [18.4, 1.3], [19.4, 0.2]], 6, LAMP);
-        glow(x, f(y), 13, 0.42);
+        s.prism(x, f(y), [[0, 0.9], [1.4, 0.4], [16, 0.3]], 6, DARK);
+        s.prism(x, f(y), [[16, 0.8], [18.4, 1.3], [19.4, 0.2]], 6, LAMP);
       }
       for (const [x, y] of [[60, 73], [170, 73], [78, 73], [152, 73]]) for (let i = -2; i <= 2; i++) { // gulzor
         box(x + i * 2.6, f(y + (i % 2)), 0, 2.2, 2.2, 1.6, rgb('#5d8a4c'));
@@ -308,26 +307,15 @@ export const QASR = {
   },
 };
 
+let trees = null;
 function tree(s, x, y, id, k = 1) {
-  s.flat(x, y, 0.09, 11 * k, TEX.shadow, DARK, 0.42);
-  prism(s, x, y, [[0, 1.9 * k], [3, 1.3 * k], [17 * k, 1 * k]], 8, rgb('#6b4b33'), TEX.bark);
-  const color = [LEAF, rgb('#a7b862'), rgb('#7fa96c')][id % 3];
-  for (const [dx, dy, z, r] of [[0, 0, 22, 9], [5, 2, 19, 6], [-4, 4, 20, 6.5], [-2, -5, 18.5, 6], [1, 1, 28, 6]]) {
-    prism(s, x + dx * k, y + dy * k, [[-1, 0.1], [-0.72, 0.7], [0, 1], [0.72, 0.7], [1, 0.1]].map(([a, b]) => [(z + a * r * 0.8) * k, r * b * k]), 8, color, TEX.leaf, 0.62);
-  }
+  trees ??= [LEAF, rgb('#a7b862'), rgb('#7fa96c')].map((c) => roundTree(c, 16, 4.3));
+  s.add(trees[id % 3], { x, y, yaw: id * 1.7, k: 2 * k });
 }
 
+let cars = null;
 function car(s, b) {
-  const long = b.h > b.w, at = { x: b.x + b.w / 2, y: b.y + b.h / 2, yaw: long ? 0 : Math.PI / 2 };
-  const [wide, len] = long ? [b.w, b.h] : [b.h, b.w], color = CARS[b.id % CARS.length];
-  s.box(at, [0, 0, 1.6], [wide - 1, len, 3], color);
-  s.box(at, [0, 0, 1.8], [wide - 0.6, len + 0.4, 0.8], DARK);
-  s.box(at, [0, -len * 0.05, 4.6], [wide - 2, len * 0.52, 2.8], GLASS);
-  s.box(at, [0, -len * 0.05, 7.4], [wide - 2.4, len * 0.46, 0.7], color);
-  for (const k of [-1, 1]) {
-    for (const j of [-1, 0.1, 1]) s.box(at, [k * (wide / 2 - 1.1), -len * 0.05 + j * len * 0.25, 4.6], [0.5, 0.8, 2.8], color);
-    s.box(at, [k * wide * 0.3, len / 2, 3], [2, 0.5, 1], LAMP);
-    s.box(at, [k * wide * 0.3, -len / 2, 3], [2, 0.5, 1], rgb('#c23b3b'));
-    for (const j of [-1, 1]) s.box(at, [k * (wide / 2 - 0.9), j * len * 0.31, 0], [1.8, 4, 3.6], TYRE);
-  }
+  const long = b.h > b.w;
+  cars ??= ['muskul', 'sport'].map(carGeo);
+  s.add(cars[b.id % 2], { x: b.x + b.w / 2, y: b.y + b.h / 2, yaw: long ? 0 : Math.PI / 2, k: 2.42 }, CARS[b.id % CARS.length]);
 }

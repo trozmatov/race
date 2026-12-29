@@ -7,6 +7,7 @@ import { isMuted, sound, toggleMute, unlockAudio } from './audio.js';
 import { ArcherGame } from './archergame.js';
 import { paintVars, QUALITY, quality } from './grafika.js';
 import { ArcherBackdrop, warmUp } from './archerview.js';
+import { warmDuel } from './duelview.js';
 import { DuelGame } from './duelgame.js';
 import { freezeForfeit, initForfeit } from './forfeit.js';
 import { canVibrate, isVibrating, toggleVibration } from './haptics.js';
@@ -239,7 +240,8 @@ function applyState(state) {
   }
   if (state.phase === 'lobby') {
     paintLobby(state, myId);
-    if (state.game === 'kamon') setTimeout(warmUp, 250);
+    const warm = { kamon: warmUp, duel: warmDuel }[state.game]; // sahna oldindan tayyor tursin
+    if (warm) setTimeout(warm, 250);
   } else if (state.phase === 'result' && result) {
     paintResult(state, result, myId);
     paintRing(state, myId);
@@ -320,7 +322,7 @@ socket.on('connect', async () => {
   syncClock();
 });
 socket.on('disconnect', () => paintBanner());
-socket.on('room:state', (state) => { if (myId) applyState(state); });
+socket.on('room:state', (state) => { if (state.players.some((p) => p.id === myId)) applyState(state); }); // eski xonadan kechikkan xabar o'tmasin
 socket.on('race:start', (info) => startOnline(info));
 socket.on('race:result', (data) => showResult(data));
 socket.on('peer:state', (s) => race?.motion?.push(s));

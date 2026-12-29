@@ -91,8 +91,7 @@ export function initPickers(onPick) {
   paintHome();
 }
 
-/** O'yin turi tugmalari (xona va natija). onPick(id) */
-/** Kamon grafikasi: Avto yoki qo'lda tanlangan daraja. Faqat shu o'yinda ko'rinadi */
+/** Grafika sifati: Avto yoki qo'lda tanlangan daraja. Uchala o'yinga umumiy */
 export function initQuality(quality, levels) {
   const paint = () => {
     for (const b of document.querySelectorAll('.grafika button')) b.setAttribute('aria-pressed', b.value === (quality.picked ?? ''));
@@ -108,6 +107,7 @@ export function initQuality(quality, levels) {
   paint();
 }
 
+/** O'yin turi tugmalari (xona va natija). onPick(id) */
 export function initGames(onPick) {
   for (const box of document.querySelectorAll('.games')) {
     box.replaceChildren(...GAMES.map((game) => {

@@ -1,7 +1,6 @@
 // Uchala o'yinning 3D chizuvchisi (WebGL2, kutubxonasiz): quyosh va osmon yorug'ligi, soya xaritalari, tuman, tone mapping, zarralar.
 // Yorug'lik va osmon ranglari "kayfiyat" (mood) bilan beriladi: grafika.js dagi MOODS.
 // Shakllar bir marta quriladi (Geo -> Mesh), har kadrda faqat matritsalari o'zgaradi.
-import { MOODS } from './grafika.js';
 import { CUT, LAYERS, MAT, noiseMap, paintLayer, SIZE } from './textures.js';
 
 /** Linza kuchi: balandlik bo'yicha. */
@@ -13,6 +12,9 @@ const FX_FLOATS = 14; // a3 b3 o'lcham burilish shakl nur rang4
 export const FX_MAX = 420;
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+/** Osmon nuri rangni oqartiradi: o'yinchi ranglari biroz to'yinganroq olinadi, shunda adashmaydi */
+export const vivid = (c, dim = 1) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => Math.max(0, m + (v - m) * 1.45) * dim); };
 
 // Ufq tumani: quyosh tomonda iliq, qolganida sovuq. Osmon ham, narsalar ham shu rangga singadi
 const TONES = ['haze', 'peach', 'gold', 'cream', 'night'];
@@ -72,7 +74,9 @@ void main() {
   vec4 t = texture(tex, vec3(vUv, mat));
   bool cut = CUT(mat);
   if (cut && t.a < .42) discard;
-  vec3 N = normalize(vN), V = eye - vP;
+  vec3 V = eye - vP, G = cross(dFdx(vP), dFdy(vP)), N0 = normalize(vN);
+  if (!cut && dot(N0, G) * dot(G, V) < 0.) N0 = -N0; // orqasidan ko'rinayotgan yupqa yuza
+  vec3 N = N0;
   float dist = length(V);
   V /= dist;
   ${q.relief ? `
@@ -93,7 +97,7 @@ void main() {
   float ndl = dot(N, sun), shade = 1.;
   ${q.shadow ? `
   if (lit < .5 && ndl > -.1) {
-    vec3 at = vP + normalize(vN) * .22;
+    vec3 at = vP + N0 * .22;
     shade = min(sample1(far, farAt, at, .0006), sample1(near, nearAt, at, .0012));
   }` : ''}
   float soft = cut || mat == ${MAT.water}. ? .45 : .08; // barg orqali nur o'tadi

@@ -254,6 +254,24 @@ function wheel() {
   return g;
 }
 
+/** G'ildiraklari joyida turgan qimirlamas mashina: jang xaritalaridagi avtoulovlar uchun */
+export function carGeo(id) {
+  const { g, wheels, R } = MODELS[id](), w = wheel(), out = new Geo(g.n + w.n * wheels.length * 2);
+  out.data.set(g.data.subarray(0, g.n * 14));
+  out.n = g.n;
+  for (const [x, y] of wheels) for (const k of [-1, 1]) {
+    const from = out.n * 14;
+    out.data.set(w.data.subarray(0, w.n * 14), from);
+    out.n += w.n;
+    for (let o = from; o < out.n * 14; o += 14) {
+      out.data[o] = out.data[o] * R + k * x;
+      out.data[o + 1] = out.data[o + 1] * R + y;
+      out.data[o + 2] = out.data[o + 2] * R + R;
+    }
+  }
+  return out;
+}
+
 /** Kerak bo'lganda quriladi va saqlanadi */
 export class Garage {
   constructor(stage) {

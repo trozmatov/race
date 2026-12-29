@@ -75,7 +75,7 @@ Xonada **🎨 Bo‘yoq jangi** (katta xarita) yoki **⚡ Tezkor jang** (kichik m
 - Birinchi shaxs ko‘rinishi, telefon tik holatda. Ekranning chap tomoni: yurish, ko‘z raqib tomonga o‘zi buriladi. O‘ng tomonni surish: atrofga o‘zingiz qaraysiz, qo‘yib yuborsangiz 0,7 soniyadan keyin yana raqibga buriladi.
 - **OTISH**ni bosib tursangiz ketma-ket otadi, ushlab sursangiz buriladi ham. Nishon sariq bo‘lsa, shar raqibga to‘g‘rilanadi.
 - Kompyuterda: WASD va ↑↓ yurish, ←→ yoki sichqonchani surish burilish, probel otish.
-- **Katta xaritalar:** Qasr, Omborxona, Tungi shahar va Qorli maydon, xonada (yoki robot bilan jangdan oldin) tanlanadi yoki navbat bilan almashadi. Qoidalari `shared/duel.js` (`BIG.maps`), ko‘rinishi `client/src/duelview.js` (`LOOKS`). 9 tegish, 2,5 daqiqa. Har o‘yinchida 3 jon (`LIVES`). Shar 110 birlikdan uzoqqa uchmaydi. Joni tugagan o‘yinchi raqibdan eng uzoq joydan davom etadi.
+- **Katta xaritalar:** Qasr, Omborxona, Tungi shahar va Qorli maydon, xonada (yoki robot bilan jangdan oldin) tanlanadi yoki navbat bilan almashadi. Qoidalari `shared/duel.js` (`BIG.maps`), ko‘rinishi `client/src/duelworld.js` (`LOOKS`). 9 tegish, 2,5 daqiqa. Har o‘yinchida 3 jon (`LIVES`). Shar 110 birlikdan uzoqqa uchmaydi. Joni tugagan o‘yinchi raqibdan eng uzoq joydan davom etadi.
 - **Qasr:** ikki hovli, ustunli zal, olti xona va garaj (`client/src/mansion.js`). Devor qaysi xonaga qarasa, o‘sha xonaning rangini oladi. Divan, stol, deraza, favvora va yengil mashina pastak: ustidan otsa bo‘ladi, yurib o‘tib bo‘lmaydi.
 - **Mini-xarita:** raqib faqat ko‘ringanda yoki otganda chiqadi.
 - **Sovg‘a:** jang boshidan o‘rta chiziqda qo‘l soati (Cartier Panthère) turadi. Tekkan o‘yinchi uni olib qochadi, jami 20 soniya saqlasa, hisobdan qat’i nazar yutadi. Joni tugasa, soat o‘sha yerga tushadi, yig‘ilgan soniyalari saqlanadi. Rasmi olgan o‘yinchiga ko‘rinadi: `client/src/watchart.js` (`GIFT_*`, `shared/duel.js`).
@@ -93,9 +93,15 @@ Xonada **🎨 Bo‘yoq jangi** (katta xarita) yoki **⚡ Tezkor jang** (kichik m
 - Halqa to‘lguncha tortilsa, o‘q nishon markaziga boradi, chala tortilgani pastga tushadi. 2,6 soniyadan ko‘p ushlansa, qo‘l titraydi.
 - Shamol har 9 soniyada o‘zgaradi va o‘qni yonga suradi. Yo‘nalishi tepadagi belgi va bayroqlarda ko‘rinadi.
 - Gavda 1, bosh 2, uchib o‘tgan shar 1 ochko. 10 ochko yoki 90 soniya; teng bo‘lsa, birinchi tekkizgan yutadi. Tekkan o‘yinchi 1 soniya tura olmaydi.
-- Grafika: Avto, Past, O‘rta yoki Yuqori. Xonada va natija ekranida tanlanadi. Avto telefonda O‘rta, kompyuterda Yuqoridan boshlaydi va sekinlashsa, o‘zi pasaytiradi.
-- Ranglar, yorug‘lik, effektlar va grafika darajalari `client/src/archerstyle.js` da.
 - Qoidalar va hakam `shared/archery.js` da: serverda ham, robot bilan o‘yinda ham shu kod ishlaydi.
+
+### Grafika
+
+Uchala o‘yin bitta 3D chizuvchida (`client/src/stage.js`, WebGL2): bitta quyosh, yumshoq soya, tuman, kod bilan chizilgan teksturalar. Tashqi rasm va kutubxona yo‘q.
+
+- Darajasi Avto, Past, O‘rta yoki Yuqori: xonada va natija ekranida tanlanadi. Avto telefonda O‘rta, kompyuterda Yuqoridan boshlaydi va sekinlashsa, o‘zi pasaytiradi.
+- Barcha ranglar, yorug‘lik, kamera, effekt va darajalar `client/src/grafika.js` da.
+- Qurilmada “harakatni kamaytirish” yoqilgan bo‘lsa, silkinish va tebranish o‘chadi.
 
 ### Uzuk
 
@@ -148,9 +154,6 @@ client/
   src/bout.js      jang va kamonning umumiy qismi: ismlar, vaqt, reaksiyalar
   src/archergame.js  bitta kamon o‘yini
   src/archerview.js  kamon sahnasi, kamera va ekrandagi belgilar
-  src/archerstyle.js kamon ranglari, yorug‘ligi va grafika sozlamalari
-  src/archergl.js    kamon chizuvchisi: shaderlar, soyalar, shakllar
-  src/archertex.js   kod bilan chizilgan teksturalar
   src/archerworld.js minoralar, o‘rmon, o‘t, tepaliklar
   src/archerman.js   kamonchi, kamon va o‘q
   src/archerfx.js    zarralar va ball yozuvlari
@@ -159,11 +162,18 @@ client/
   src/watch.js     sovg‘a soat (3D)
   src/watchart.js  soatning katta rasmi
   src/mansion.js   Qasr xaritasining ko‘rinishi
-  src/shapes.js    devor va yumaloq shakllar
-  src/gl3d.js      kichik 3D chizgich (WebGL2)
+  src/duelworld.js qolgan jang xaritalari, quti va bonuslar
+  src/build.js     xarita quruvchi: devor, quti, chiroq
+  src/grafika.js   uchala o‘yinning ranglari, yorug‘ligi va grafika darajalari
+  src/stage.js     3D chizuvchi: shaderlar, soyalar, shakllar (WebGL2)
+  src/textures.js  kod bilan chizilgan teksturalar
+  src/sparks.js    zarralar
+  src/raceview.js  poyga kamerasi va effektlari
+  src/raceworld.js to‘rt manzara: shahar, cho‘l, Samarqand, qor
+  src/racecars.js  5 ta hajmli mashina
   src/peer.js      sherik harakatini silliqlash (interpolatsiya)
-  src/render.js    yo‘l va mashinalarni chizish
-  src/scenery.js   yo‘l manzaralari
+  src/render.js    poyga ekrani (WebGL2 bo‘lmasa, tepadan ko‘rinish)
+  src/scenery.js   tepadan ko‘rinish manzaralari
   src/replay.js    foto-finish
   src/share.js     ulashiladigan natija rasmi
   src/cars.js      mashina shakllari

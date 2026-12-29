@@ -73,6 +73,7 @@ export class DuelGame extends Bout {
   destroy() {
     clearInterval(this.timer);
     this.stopInput();
+    this.view.destroy();
   }
 
   get blocks() {

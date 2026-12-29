@@ -75,7 +75,7 @@ export const MOODS = {
     fog: 0.0036, fogFrom: 70, fogMax: 0.6, clouds: 0.9, hills: 0.3, disc: 0.9,
   },
   jangShahar: {
-    dir: [0.5, 0.42, 0.76], sun: [0.6, 0.7, 1.1], sky: [0.33, 0.36, 0.6], ground: [0.24, 0.2, 0.3],
+    dir: [0.5, 0.42, 0.76], sun: [0.55, 0.65, 1.05], sky: [0.25, 0.28, 0.47], ground: [0.19, 0.16, 0.25],
     haze: '#33357a', peach: '#61478e', gold: '#9a68b4', cream: '#e9efff', night: '#0a1030',
     fog: 0.0046, fogFrom: 60, fogMax: 0.7, clouds: 0.3, hills: 0, stars: 1, disc: 1, windows: 3,
   },
@@ -96,7 +96,7 @@ export const RACE = {
 };
 
 /** Jang: to'pponcha va bo'yoq */
-export const DUEL = { rim: 0.6, splash: 22, shake: 0.5 };
+export const DUEL = { rim: 0.6, splash: 22, shake: 0.5, gun: { x: 1.0, y: 3.9, z: -3.15, size: 0.48 } }; // gun: qo'ldagi to'pponchaning o'rni
 
 /** dpr: piksel zichligi chegarasi; shadow: soya xaritasi; taps: soya yumshoqligi; relief: tosh va yog'och bo'rtmasi; plants, particles: 0..1 */
 export const QUALITY = {

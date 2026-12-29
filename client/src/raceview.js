@@ -5,7 +5,7 @@ import { MOODS, QUALITY, quality, RACE } from './grafika.js';
 import { Garage, putCar } from './racecars.js';
 import { BRAKE_ZONE, GATE, HALF, hash, LANE, RaceWorld } from './raceworld.js';
 import { rnd, Sparks } from './sparks.js';
-import { lensOf, rgb, SHAPE, stand, theStage } from './stage.js';
+import { lensOf, rgb, SHAPE, stand, theStage, vivid } from './stage.js';
 
 const HUD_H = 96, PANEL_H = 158; // tepadagi ko'rsatkichlar va pastdagi boshqaruv paneli
 const SHADE_STEP = 40, SHADE = 100; // soya xaritasi shuncha metrda bir yangilanadi, yarim o'lchami
@@ -13,8 +13,6 @@ const FONT = '"Russo One", sans-serif';
 const WHITE = [1, 1, 1], SMOKE = [0.86, 0.88, 0.94], GREEN = rgb('#35f28a'), YELLOW = rgb('#ffe14a'), CYAN = rgb('#59c8ff'), DEEP = rgb('#2a7dff'), RED = rgb('#ff2a3a'), ORANGE = rgb('#ff9a3a');
 const BURSTS = { start: [GREEN, WHITE], pickup: [YELLOW, WHITE], clean: [CYAN, GREEN, WHITE] };
 const paints = new Map();
-/** Osmon nuri rangni oqartiradi: lak biroz to'yinganroq olinadi, shunda ikki mashina rangi adashmaydi */
-const vivid = (c) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => Math.max(0, m + (v - m) * 1.45)); };
 const paintOf = (hex) => paints.get(hex) ?? paints.set(hex, vivid(rgb(hex))).get(hex);
 const ease = (now, to, k) => now + (to - now) * Math.min(1, k);
 const xAt = (track, d) => (track ? centerAt(track, d) : 0);
