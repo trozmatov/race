@@ -34,6 +34,21 @@ const DUEL_RULES = [
   (s) => ['😎', 'Sovuqqon', 'shoshmasdan ishini qildi', 1],
   (s) => ['🎨', 'Havaskor rassom', 'san’at qurbon talab qiladi', 1],
 ];
+// Kamon. s: { won, shots, landed, heads, balloons, runs, taken, behind, ahead, held }
+const ARCHER_RULES = [
+  (s) => ['🍎', 'Vilgelm Tell', `${s.heads} marta naq boshidan`, s.heads >= 2 ? 6 + s.heads : 0],
+  (s) => ['🏹', 'Robin Gud', `${s.shots} o‘qdan ${s.landed} tasi nishonda`, s.landed >= 3 && s.landed / s.shots >= 0.5 ? 8 : 0],
+  (s) => ['🎈', 'Bayram buzar', `${s.balloons} ta sharni yordi`, s.balloons >= 2 ? 5 + s.balloons : 0],
+  (s) => ['🐿️', 'Olmaxon', 'devor ortida tinim bilmadi', s.runs >= 10 ? 5 : 0],
+  (s) => ['🌬️', 'Shamolga otuvchi', `${s.shots - s.landed - s.balloons} ta o‘q shamolga ketdi`, s.shots - s.landed - s.balloons >= 8 ? 4.5 : 0],
+  (s) => ['🧘', 'Sabrli mergan', 'shoshmasdan nishonga oldi', s.shots >= 4 && s.held / s.shots > 1.8 ? 4 : 0],
+  (s) => ['🛡️', 'Yengilmas', 'unga bitta ham o‘q tegmadi', s.won && !s.taken ? 10 : 0],
+  (s) => ['🔥', 'Kuldan chiqqan', `${s.behind} ochko ortda qolib, yutdi`, s.won && s.behind >= 3 ? 9 : 0],
+  (s) => ['😴', 'Erta quvongan', 'oldinda edi, lekin boy berdi', !s.won && s.ahead >= 3 ? 9 : 0],
+  (s) => ['🦔', 'Tipratikan', `${s.taken} ta o‘q yopishdi`, s.taken >= 3 ? 3 : 0],
+  (s) => ['😎', 'Sovuqqon', 'qo‘li titramadi', 1],
+  (s) => ['🎓', 'Shogird kamonchi', 'keyingi safar albatta tegadi', 1],
+];
 const LOST = { emoji: '🐌', name: 'Yo‘lda qolib ketgan', why: 'marra hali ham kutyapti' };
 
 /**
@@ -54,11 +69,11 @@ const score = ([, name, , weight], last) => weight - (name === last ? 4 : 0);
 
 const NUMBERS = { clean: 40, skids: 40, braked: 150, turns: 40, shots: 60, tank: 1, pickups: 60, draft: 200, lead: 1, reacts: 400 };
 
-/** players: Duel o'yinchilari, winner: 0 | 1 | null, last: [oldingi unvonlar] */
-export function duelTitles(players, winner, last = []) {
+/** players: Duel yoki Archery o'yinchilari, winner: 0 | 1 | null, last: [oldingi unvonlar] */
+export function duelTitles(players, winner, last = [], game = '') {
   return pickTitles(players.map((p, i) => ({
     stats: { ...p.stats, ahead: players[1 - i].stats.behind }, won: i === winner, last: last[i],
-  })), DUEL_RULES);
+  })), game === 'kamon' ? ARCHER_RULES : DUEL_RULES);
 }
 
 /** Mijozdan kelgan statistika: faqat kutilgan sonlar qoladi. */

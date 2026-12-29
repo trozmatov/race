@@ -3,6 +3,7 @@ import { rgb, scene3d, TEX } from './gl3d.js';
 import { human } from './human.js';
 import { QASR } from './mansion.js';
 import { sides } from './shapes.js';
+import { ringHand } from './ringart.js';
 import { watchArt } from './watchart.js';
 import { giftGlow, giftStand, giftWatch } from './watch.js';
 
@@ -346,7 +347,7 @@ export class DuelView {
     this.pace += (Math.min(1, step / Math.max(dt, 0.004) / 24) - this.pace) * Math.min(1, dt * 10);
     s.flat(p.x, p.y, 0.45, 5, TEX.shadow, DARK, 0.7);
     human(s, { x: p.x, y: p.y, yaw: this.facing }, {
-      color: rgb(game.peer.color), walk: this.theirWalk, pace: this.pace,
+      color: rgb(game.peer.color), walk: this.theirWalk, pace: this.pace, ring: game.peer.ring,
       paint: [rgb(game.me.color), stains], flash: safe && Math.sin(performance.now() / 45) > 0,
     });
   }
@@ -490,7 +491,7 @@ export class DuelView {
     const { game, scene } = this;
     const at = scene.project(p.x, p.y, 17.6);
     if (!at || !game.sees) return; // devor ortida ismi sotib qo'ymasin
-    this.#text(g, game.peer.name, at.x, at.y, 13);
+    this.#text(g, game.peer.ring ? `${game.peer.name} 💍` : game.peer.name, at.x, at.y, 13);
     if (game.arena.lives) this.#lives(g, at.x - 21, at.y + 5, 42, 5, game.life[1 - game.side]);
   }
 
@@ -531,6 +532,7 @@ export class DuelView {
     g.restore();
     g.fillStyle = 'rgba(255,255,255,.45)';
     g.fillRect(-15, -22, 6, 22);
+    if (game.me.ring) ringHand(g, performance.now() / 1000, game.me.color);
     if (this.kick > 0.55) {
       g.fillStyle = game.me.color;
       for (let i = 0; i < 5; i++) {

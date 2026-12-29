@@ -1,5 +1,6 @@
 // Natija rasmi (1080x1350): Telegram va boshqalarga yuborish uchun.
 import { CAR_PAD, carSprite } from './draw.js';
+import { ringArt } from './ringart.js';
 import { watchArt } from './watchart.js';
 
 const W = 1080, H = 1350;
@@ -48,10 +49,12 @@ export async function resultImage(o) {
     const s = 200 * CAR_PAD;
     if (row.watch) g.drawImage(watchArt(), 100, y + 10, 150, 240);
     else g.drawImage(carSprite(row.color, 200, row.model), 175 - s / 2, y + 130 - s / 2, s, s);
+    const max = W - (row.ring ? 510 : 380); // uzuk rasmiga joy
     text(row.name, 270, y + 85, { font: `700 52px ${TEXT}`, max: 380 });
     text(row.time, W - 110, y + 85, { font: `54px ${DISPLAY}`, align: 'right', max: 280 });
-    if (row.badge) text(row.badge, 270, y + 155, { font: `700 40px ${TEXT}`, color: '#ffe14a', max: W - 380 });
-    text(row.note, 270, y + 212, { font: `500 32px ${TEXT}`, color: '#a6b6d6', max: W - 380 });
+    if (row.badge) text(row.badge, 270, y + 155, { font: `700 40px ${TEXT}`, color: '#ffe14a', max });
+    text(row.note, 270, y + 212, { font: `500 32px ${TEXT}`, color: '#a6b6d6', max });
+    if (row.ring) g.drawImage(ringArt(), W - 220, y + 105, 130, 130);
   });
 
   if (o.task) {

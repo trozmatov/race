@@ -4,6 +4,7 @@ import { CARS } from '../../shared/cars.js';
 import { COUNTDOWN_MS, PHOTO_FINISH_MS, THEMES } from '../../shared/constants.js';
 import { duelTitles, pickTitles } from '../../shared/titles.js';
 import { isMuted, sound, toggleMute, unlockAudio } from './audio.js';
+import { ArcherGame } from './archergame.js';
 import { DuelGame } from './duelgame.js';
 import { freezeForfeit, initForfeit } from './forfeit.js';
 import { canVibrate, isVibrating, toggleVibration } from './haptics.js';
@@ -12,6 +13,7 @@ import { lockPage } from './input.js';
 import { request, serverNow, session, socket, syncClock } from './net.js';
 import { Race } from './race.js';
 import { Renderer } from './render.js';
+import { closeRing, initRing, paintRing } from './ring.js';
 import { Replay } from './replay.js';
 import { resultImage, shareImage } from './share.js';
 import {
@@ -47,7 +49,7 @@ function loop(now) {
 // --- Poyga ---
 
 function toRacer(p) {
-  return { name: p.name, color: hexOf(p.color), model: p.car };
+  return { name: p.name, color: hexOf(p.color), model: p.car, ring: Boolean(p.ring) };
 }
 
 function endRace() {
@@ -130,21 +132,23 @@ function celebrate(won) {
 }
 
 function soloDuel(rival) {
+  document.body.dataset.game = soloGame;
   show('duel');
-  const game = race = new DuelGame({
-    renderer, hud, mode: soloGame, map: (soloGame === 'boyoq' ? soloPick : null) ?? ++soloMap, seed: Math.floor(Math.random() * 2 ** 31), side: 0, startAt: Date.now() + COUNTDOWN_MS,
+  const archer = soloGame === 'kamon', Game = archer ? ArcherGame : DuelGame;
+  const game = race = new Game({
+    renderer, hud, mode: soloGame, map: archer ? 0 : (soloGame === 'boyoq' ? soloPick : null) ?? ++soloMap, seed: Math.floor(Math.random() * 2 ** 31), side: 0, startAt: Date.now() + COUNTDOWN_MS,
     clock: () => Date.now(), me: toRacer(profile), peer: toRacer(rival), bot: duelSkill,
     onEnd: (winner) => setTimeout(() => {
       if (race !== game) return;
       const won = winner === null ? null : winner === 0;
       const { players } = game.host;
-      soloTitles = duelTitles(players, winner, soloTitles.map((t) => t.name));
+      soloTitles = duelTitles(players, winner, soloTitles.map((t) => t.name), soloGame);
       if (won !== null) duelSkill = adapt(duelSkill, won);
       endRace();
       paintSoloResult({
         me: profile, bot: rival, mine: { hits: players[0].hits }, theirs: { hits: players[1].hits }, won, titles: soloTitles,
         game: soloGame, gift: game.host.by === 'gift',
-        hint: won ? 'Keyingi safar Robot aniqroq otadi.' : game.host.by ? 'Soat raqibdami? U mini-xaritada ko‘rinadi: quvib yetib, 3 jonini tugating.' : 'Shar kelayotganda yo‘nalishni o‘zgartiring!',
+        hint: won ? 'Keyingi safar Robot aniqroq otadi.' : archer ? 'Halqa to‘lsin, shamolga qarang va Robot turganda oting!' : game.host.by ? 'Soat raqibdami? U mini-xaritada ko‘rinadi: quvib yetib, 3 jonini tugating.' : 'Shar kelayotganda yo‘nalishni o‘zgartiring!',
       });
       celebrate(won);
     }, game.host.by === 'gift' ? 3400 : 1200),
@@ -152,8 +156,9 @@ function soloDuel(rival) {
 }
 
 function startDuel(info, me, peer) {
+  document.body.dataset.game = info.game;
   show('duel');
-  race = new DuelGame({
+  race = new (info.game === 'kamon' ? ArcherGame : DuelGame)({
     renderer, hud, mode: info.game, map: info.map, seed: info.seed, side: info.side, startAt: info.startAt, clock: serverNow, resume: info.duel,
     me: toRacer(me), peer: toRacer(peer),
     onMove: (s) => { if (socket.connected) socket.volatile.emit('duel:move', s); },
@@ -167,6 +172,7 @@ function startDuel(info, me, peer) {
 function startOnline(info) {
   solo = false;
   endRace();
+  closeRing();
   result = null;
   unsentFinish = null;
   const me = room.players.find((p) => p.id === myId);
@@ -229,12 +235,14 @@ function applyState(state) {
     paintLobby(state, myId);
   } else if (state.phase === 'result' && result) {
     paintResult(state, result, myId);
+    paintRing(state, myId);
   }
   paintBanner();
 }
 
 function goHome(message = '', code = '') {
   endRace();
+  closeRing();
   session.set(null);
   room = result = myId = null;
   solo = false;
@@ -297,6 +305,7 @@ function revealResult(data, loud) {
   paintResult(room, result, myId);
   if (loud) celebrate(data.winnerId ? data.winnerId === myId : null);
   else show('result');
+  paintRing(room, myId);
 }
 
 socket.on('connect', async () => {
@@ -316,6 +325,8 @@ socket.on('peer:left', ({ name, reason, wasRacing }) => {
   const text = (reason === 'left' ? `${name} xonadan chiqdi.` : `${name} qayta ulanmadi.`)
     + (wasRacing ? ' O‘yin to‘xtatildi.' : '');
   notice('lobby-notice', text);
+  closeRing();
+  $('btn-ring').hidden = true;
   replay?.finish(); // natija ochilib ulgursin
   $('result-car').hidden = $('result-maps').hidden = $('result-games').hidden = true;
   if (result) { // shartni o'qib ulgursin: natija ekranida qoldiramiz
@@ -344,9 +355,10 @@ $('home-form').addEventListener('submit', async (e) => {
   const error = checkProfile();
   if (error) return notice('home-notice', error);
   notice('home-notice', '');
-  if (action === 'btn-solo' || action === 'btn-solo-duel') {
-    soloGame = action === 'btn-solo' ? 'poyga' : 'boyoq';
-    if (soloGame === 'poyga') return startSolo();
+  const alone = { 'btn-solo': 'poyga', 'btn-solo-duel': 'boyoq', 'btn-solo-archer': 'kamon' }[action];
+  if (alone) {
+    soloGame = alone;
+    if (soloGame !== 'boyoq') return startSolo();
     paintMaps(soloPick);
     return show('maps');
   }
@@ -471,6 +483,7 @@ initPickers((id) => {
   else paintPicker($('result-car'), id, hexOf(profile.color));
 });
 initForfeit();
+initRing();
 initGames((id) => {
   if (room && !solo) return socket.emit('game', id);
   soloGame = id;

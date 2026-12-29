@@ -173,6 +173,84 @@ export function listenDuel(surface, input, { onLook, onReact, onFire }) {
   return () => abort.abort();
 }
 
+/**
+ * Kamon boshqaruvi: maydonni bosib turish tortadi, surish nishonga oladi, qo'yib yuborish otadi. ◀ ▶ boshqa joyga yuguradi.
+ * Klaviatura: probel tortish, ←→↑↓ nishon, A va D yugurish. nudge = { x, y }: bosib turilgan yo'nalish tugmalari.
+ */
+export function listenArcher(surface, nudge, { onPress, onDrag, onRelease, onCancel, onRun, onReact }) {
+  const abort = new AbortController();
+  const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal, passive: false });
+  let finger = null;
+  listen(surface, 'pointerdown', (e) => {
+    if (finger || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    surface.setPointerCapture?.(e.pointerId);
+    finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    onPress();
+  });
+  listen(surface, 'pointermove', (e) => {
+    if (e.pointerId !== finger?.id) return;
+    onDrag(e.clientX - finger.x, e.clientY - finger.y);
+    finger.x = e.clientX;
+    finger.y = e.clientY;
+  });
+  const lift = (done) => (e) => {
+    if (e.pointerId !== finger?.id) return;
+    finger = null;
+    done();
+  };
+  listen(surface, 'pointerup', lift(onRelease));
+  for (const type of ['pointercancel', 'lostpointercapture']) listen(surface, type, lift(onCancel));
+
+  for (const [id, way] of [['archer-left', -1], ['archer-right', 1]]) {
+    listen($(id), 'pointerdown', (e) => {
+      e.preventDefault();
+      $(id).classList.add('down');
+      onRun(way);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) listen($(id), type, () => $(id).classList.remove('down'));
+  }
+  $('reactions').querySelectorAll('button').forEach((b, i) => listen(b, 'pointerdown', (e) => {
+    e.preventDefault();
+    onReact(i);
+  }));
+
+  const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const keys = new Set();
+  const turn = () => {
+    [nudge.x, nudge.y] = [0, 1].map((i) => [...keys].reduce((n, k) => n + KEYS[k][i], 0));
+  };
+  let space = false;
+  listen(window, 'keydown', (e) => {
+    if (/^Digit[1-4]$/.test(e.code) && !e.repeat) onReact(Number(e.code[5]) - 1);
+    if (!KEYS[e.code] && !['Space', 'KeyA', 'KeyD'].includes(e.code)) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === 'Space') {
+      space = true;
+      onPress();
+    } else if (KEYS[e.code]) {
+      keys.add(e.code);
+      turn();
+    } else onRun(e.code === 'KeyA' ? -1 : 1);
+  });
+  listen(window, 'keyup', (e) => {
+    if (e.code === 'Space' && space) {
+      space = false;
+      onRelease();
+    }
+    if (keys.delete(e.code)) turn();
+  });
+  listen(window, 'blur', () => {
+    keys.clear();
+    turn();
+    space = false;
+    finger = null;
+    onCancel();
+  });
+  return () => abort.abort();
+}
+
 /** Sahifa siljishi, kattalashishi va uzoq bosish menyusini o'chiradi. */
 export function lockPage() {
   const stop = (e) => e.preventDefault();

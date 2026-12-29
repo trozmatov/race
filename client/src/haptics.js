@@ -2,7 +2,7 @@
 // "TORMOZ!" ogohlantirishida ATAYLAB yo'q: faqat bitta telefonda ishlasa, adolatsiz ustunlik bo'lardi.
 const KEY = 'poyga.vibratsiya';
 const PATTERNS = { // ms: titrash, tanaffus, titrash...
-  shift: 25, clean: [25, 45, 25], skid: 160, nitro: 130, react: 15, finish: [70, 50, 160], photo: 90,
+  shift: 25, clean: [25, 45, 25], skid: 160, nitro: 130, react: 15, finish: [70, 50, 160], photo: 90, ring: [60, 70, 60],
 };
 
 export const canVibrate = 'vibrate' in navigator && window.matchMedia('(pointer: coarse)').matches;

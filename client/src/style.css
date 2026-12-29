@@ -192,15 +192,15 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 [data-screen="race"] #overlay, [data-screen="duel"] #overlay { display: block; }
 
 /* O'yin turi */
-.games button:first-child { grid-column: 1 / -1; }
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .maps button:first-child { grid-column: 1 / -1; }
 #solo-maps button { min-height: 64px; font-size: 17px; }
 .games button, .maps button { min-height: 46px; padding: 4px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-weight: 700; font-size: 15px; }
 .games button[aria-pressed="true"], .maps button[aria-pressed="true"] { border-color: var(--yellow); background: #2d2a14; }
-.solo { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
-.solo .btn { padding: 6px; }
+.solo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; color: var(--muted); font-size: 14px; }
+.solo span { grid-column: 1 / -1; }
+.solo .btn { padding: 6px 2px; font-size: 15px; }
 
 /* Bo'yoq jangi */
 #screen-duel { position: absolute; inset: 0; pointer-events: none; }
@@ -364,3 +364,35 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 @keyframes rays { to { transform: rotate(1turn); } }
 @keyframes sway { from { transform: perspective(700px) rotateY(-24deg); } to { transform: perspective(700px) rotateY(24deg); } }
 @media (prefers-reduced-motion: reduce) { .prize, .prize i, .prize canvas { animation: none !important; } }
+
+/* Uzuk berish oynasi */
+.ring-btn { border: 2px solid #8a6a24; }
+#ring { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; color: var(--text); background: radial-gradient(circle at 50% 38%, #3a2d10, #070b16 68%); overflow-y: auto; overscroll-behavior: contain; }
+#ring[open] { display: flex; flex-direction: column; align-items: center; }
+#ring::backdrop { background: var(--bg); }
+#ring-sparks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ring-body { position: relative; margin: auto 0; width: 100%; max-width: 420px; padding: calc(16px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 14px; text-align: center; }
+.ring-body h2 { font: 400 clamp(24px, 7.5vw, 32px)/1.15 var(--display); color: var(--yellow); overflow-wrap: anywhere; }
+.ring-box { justify-self: center; border: 0; padding: 0; background: none; color: inherit; }
+.ring-box canvas { display: block; width: min(72vw, 40vh, 300px); aspect-ratio: 1; }
+.ring-box:not(:disabled) { animation: ring-call 1.6s ease-in-out infinite; }
+.ring-box:disabled { cursor: default; }
+.ring-text { font-size: 22px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+#ring-form, .ring-actions { display: grid; gap: 10px; }
+@keyframes ring-call { 0%, 60%, 100% { transform: none; } 70%, 90% { transform: rotate(-3deg) scale(1.03); } 80% { transform: rotate(3deg) scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .ring-box { animation: none !important; } }
+
+/* Kamon */
+.archer-pad { display: none; }
+[data-game="kamon"] .duel-pad { display: none; }
+[data-game="kamon"] .archer-pad {
+  position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; padding: 0 14px calc(18px + env(safe-area-inset-bottom));
+  display: flex; justify-content: space-between; align-items: flex-end;
+}
+.archer-pad button { pointer-events: auto; touch-action: none; width: 76px; height: 76px; padding: 0; border-radius: 22px; border: 2px solid #8495c2; background: rgba(16, 24, 44, .8); display: grid; place-items: center; transition: opacity .15s; }
+.archer-pad svg { width: 38px; fill: currentColor; }
+.archer-pad button.down { background: var(--blue); }
+.archer-pad button.off { opacity: .3; }
+[data-screen="duel"][data-game="kamon"] .reactions { transform: translateX(-50%); grid-template-columns: repeat(4, 1fr); gap: 2px; bottom: calc(22px + env(safe-area-inset-bottom)); }
+[data-screen="duel"][data-game="kamon"] .reactions button { width: 38px; height: 38px; font-size: 21px; }
+@media (max-width: 350px) { .archer-pad button { width: 62px; height: 62px; } }

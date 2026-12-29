@@ -128,6 +128,7 @@ export function createApp({ timing } = {}) {
     on('duel:fire', (s) => { if (active()) room.duelFire(player, s); });
     on('ready', (value) => { if (active()) room.setReady(player, value === true); });
     on('forfeit', (data) => { if (active()) room.act(player, data); });
+    on('ring', (data) => { if (active()) room.giveRing(player, data); });
     on('state', (s) => { if (active()) room.updateState(player, s); });
     on('react', (index) => { if (active()) room.react(player, index); });
     on('finish', (data) => { // { ms, stats }

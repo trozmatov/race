@@ -10,6 +10,9 @@ export const hexOf = (id) => CAR_COLORS.find((c) => c.id === id)?.hex ?? CAR_COL
 export const colorName = (id) => CAR_COLORS.find((c) => c.id === id).name;
 const PROFILE = 'poyga.haydovchi';
 
+/** Uzuk taqqan o'yinchining ismi yonida uzuk turadi. */
+export const nameOf = (p) => (p.ring ? `${p.name} 💍` : p.name);
+
 export const profile = { name: '', color: CAR_COLORS[0].id, car: CARS[0].id };
 
 export function show(name) {
@@ -168,7 +171,7 @@ function playerCard(p, status, right = '', on = false) {
   const el = document.createElement('div');
   el.className = `player${on ? ' on' : ''}`;
   el.innerHTML = '<canvas data-size="50"></canvas><div><b></b><small></small></div><strong></strong>';
-  el.querySelector('b').textContent = p.name;
+  el.querySelector('b').textContent = nameOf(p);
   el.querySelector('small').textContent = status;
   el.querySelector('strong').textContent = right;
   requestAnimationFrame(() => drawAvatar(el.querySelector('canvas'), hexOf(p.color)));
@@ -245,6 +248,7 @@ function paintCards(title, order, winner, gift = false, mine = false) {
   if (gift && mine) paintWatch($('result-watch'));
   $('result-title').textContent = title;
   const best = order[0].ms;
+  const ring = order.map((p) => Boolean(p.ring));
   const rows = order.map((p) => (p.hits !== undefined ? {
     name: p.name, color: hexOf(p.color), model: p.car, time: `${p.hits} ochko`, note: p.id === winner?.id ? (gift ? '⌚ soatni oldi' : 'g‘olib') : '',
     badge: `${p.title.emoji} ${p.title.name}`, why: p.title.why, watch: gift && p.id === winner?.id,
@@ -263,7 +267,7 @@ function paintCards(title, order, winner, gift = false, mine = false) {
     line.append(badge, ` ${rows[i].why}`);
     el.append(line);
   });
-  picture = { title, rows: rows.map((r) => ({ ...r, note: `${r.note ? `${r.note} · ` : ''}${r.why}` })) };
+  picture = { title, rows: rows.map((r, i) => ({ ...r, ring: ring[i], note: `${r.note ? `${r.note} · ` : ''}${r.why}` })) };
 }
 
 /** mine/theirs: { ms } yoki { hits }; won: null = durang; hint: keyingi safar uchun maslahat */
@@ -272,7 +276,7 @@ export function paintSoloResult({ me, bot, mine, theirs, won, titles, game, hint
   if (won === false) cards.reverse();
   paintCards(won === null ? 'Durang!' : won ? 'Siz yutdingiz!' : 'Robot yutdi!', cards, won === null ? null : cards[0], gift, won);
   paintGames(game);
-  $('result-score').hidden = $('forfeit').hidden = true;
+  $('result-score').hidden = $('forfeit').hidden = $('btn-ring').hidden = true;
   $('btn-again').hidden = $('result-hint').hidden = $('result-games').hidden = false;
   $('result-car').hidden = game !== 'poyga';
   $('result-maps').hidden = game !== 'boyoq';

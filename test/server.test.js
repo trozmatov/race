@@ -505,3 +505,101 @@ test('bo‘yoq jangi: xaritani tanlash, navbat, noto‘g‘ri raqam', async (t) 
   await sleep(40);
   assert.equal(room.mapPick, 2);
 });
+
+test('uzuk: natijada bir marta beriladi, oluvchi ochib javob beradi, keyingi o‘yinda saqlanadi', async (t) => {
+  const env = await setup(t);
+  const { a, b, ra, rb, code } = await pair(env);
+  const ring = async (c, action, text) => {
+    c.emit('ring', { do: action, text });
+    await sleep(30);
+    return a.state.ring;
+  };
+  assert.equal(await ring(a, 'give'), null); // o'yindan oldin yo'q
+  await begin(a, b);
+  await sleep(30); // xona holati start xabaridan keyin keladi
+  assert.equal(await ring(a, 'give'), null);
+  await finishRace(env, code, a, b, 58000, 61000);
+  a.emit('ring', null);
+  assert.equal(await ring(b, 'yes'), null);
+
+  const given = await ring(a, 'give', `  <b>Rahmat\n${'x'.repeat(80)}`);
+  assert.deepEqual([given.from, given.to, given.stage], [ra.id, rb.id, 'closed']);
+  assert.equal(given.text.length, 60);
+  assert.match(given.text, /^bRahmat/);
+  assert.equal((await ring(b, 'give')).from, ra.id); // javob kutilyapti: ikkinchisi o'tmaydi
+  assert.equal((await ring(b, 'yes')).stage, 'closed'); // avval ochiladi
+  assert.equal((await ring(a, 'open')).stage, 'closed'); // bergan o'zi ocholmaydi
+  await act(a, 'forgive');
+  a.emit('ready', true);
+  b.emit('ready', true);
+  await sleep(30);
+  assert.equal(a.state.phase, 'result'); // javobgacha yangi o'yin boshlanmaydi
+
+  assert.equal((await ring(b, 'open')).stage, 'open');
+  assert.equal((await ring(b, 'no')).stage, 'no');
+  assert.equal(b.state.players[1].ring, false);
+  assert.equal((await ring(a, 'give')).stage, 'no'); // shu o'yindan keyin ikkinchi marta yo'q
+
+  await begin(a, b);
+  await sleep(30); // xona holati start xabaridan keyin keladi
+  assert.equal(a.state.ring, null);
+  await finishRace(env, code, a, b, 58000, 61000);
+  await ring(a, 'give', '');
+  await ring(b, 'open');
+  assert.equal((await ring(b, 'yes')).stage, 'yes');
+  assert.deepEqual(a.state.players.map((p) => p.ring), [false, true]);
+  await act(a, 'forgive');
+  await begin(a, b);
+  await sleep(30); // xona holati start xabaridan keyin keladi
+  assert.deepEqual(a.state.players.map((p) => p.ring), [false, true]);
+  await finishRace(env, code, a, b, 58000, 61000);
+  assert.equal(await ring(a, 'give'), null); // uzugi bor
+  assert.equal((await ring(b, 'give')).to, ra.id); // u ham bera oladi
+  assert.equal(await ring(b, 'take'), null);
+
+  const left = once(b, 'peer:left');
+  a.emit('room:leave');
+  await left;
+  await sleep(30);
+  assert.equal(b.state.players[0].ring, true);
+});
+
+test('kamon: amallar raqibga boradi, hakam ochko beradi, uzilgan o‘yinchi qaytadi, natija chiqadi', async (t) => {
+  const env = await setup(t, { duelEnd: 30 });
+  const { a, b, rb, code } = await pair(env);
+  a.emit('game', 'kamon');
+  await sleep(30);
+  const [sa, sb] = await begin(a, b);
+  assert.deepEqual([sa.game, sa.side, sb.side], ['kamon', 0, 1]);
+  const events = [];
+  b.on('duel:event', (e) => events.push(e));
+  rewind(env.srv, code, 5);
+  const room = env.srv.rooms.get(code);
+  const now = () => (Date.now() - room.race.startAt) / 1000;
+  a.emit('duel:move', { t: 1, x: 1, y: 1 }); // bu o'yinda yo'q: e'tiborsiz
+  a.emit('duel:fire', null);
+  a.emit('duel:fire', { do: 'shot', t: now(), a: 0, p: 0 }); // tortmasdan otib bo'lmaydi
+  a.emit('duel:fire', { do: 'run', t: now(), way: 1 });
+  await sleep(30);
+  b.emit('duel:fire', { do: 'up', t: now() });
+  await sleep(500);
+  a.emit('duel:fire', { do: 'run', t: now(), way: -1 });
+  await sleep(500);
+  a.emit('duel:fire', { do: 'up', t: now() });
+  await sleep(900);
+  a.emit('duel:fire', { do: 'shot', t: now(), a: 0, p: -0.03, n: 1 });
+  await sleep(900);
+  assert.deepEqual(events.map((e) => e.do ?? e.type), ['run', 'up', 'run', 'up', 'shot', 'hit']);
+  assert.deepEqual([events.at(-1).side, events.at(-1).zone, events.at(-1).hits], [0, 'body', [1, 0]]);
+
+  b.disconnect();
+  await sleep(30);
+  const c = await env.client();
+  const back = await c.ask('room:rejoin', { code, token: rb.token });
+  assert.deepEqual([back.race.game, back.race.duel.hits, back.race.duel.slots], ['kamon', [1, 0], [1, 1]]);
+  const over = once(c, 'race:result');
+  rewind(env.srv, code, 100);
+  const [res] = await over;
+  const [first, second] = back.state.players.map((p) => p.id); // faqat raqamli id obyektda oldinga o'tib ketadi: tartibga ishonmaymiz
+  assert.deepEqual([res.game, res.winnerId, res.hits[first], res.hits[second]], ['kamon', first, 1, 0]);
+});

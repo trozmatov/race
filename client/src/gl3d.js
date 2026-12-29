@@ -393,6 +393,9 @@ export function rgb(hex) {
   return rgbs.get(hex);
 }
 
+/** Linza kuchi: balandlik bo'yicha. */
+export const lensOf = (w, h) => Math.min(1.34 * w / h, 1.3);
+
 class Scene3D {
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -463,11 +466,11 @@ class Scene3D {
   }
 
   /** eye: { x, y, z }, yaw: 0 = tepaga (-y) qaraydi; horizon: ufq ekranning qayerida (0 tepa .. 1 past) */
-  begin(w, h, dpr, eye, yaw, horizon) {
+  begin(w, h, dpr, eye, yaw, horizon, zoom = 1) {
     const k = Math.min(dpr, 2);
     const cw = Math.round(w * k), ch = Math.round(h * k);
     if (this.canvas.width !== cw || this.canvas.height !== ch) Object.assign(this.canvas, { width: cw, height: ch });
-    const fy = Math.min(1.34 * w / h, 1.3);
+    const fy = lensOf(w, h) * zoom;
     Object.assign(this, { w, h, eye, cos: Math.cos(yaw), sin: Math.sin(yaw), fy, fx: fy * h / w, up: 1 - 2 * horizon, n: 0 });
   }
 

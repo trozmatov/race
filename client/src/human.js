@@ -3,13 +3,13 @@ import { rgb, TEX } from './gl3d.js';
 import { limb, loft } from './shapes.js';
 
 const SKIN = rgb('#d8a17a'), LIP = rgb('#a8594e'), HAIR = rgb('#2b1d16'), WHITE = [1, 1, 1], EYE = rgb('#2a1a12');
-const JEANS = rgb('#33466e'), JEANS2 = rgb('#304268'), VEST = rgb('#262b38'), STRAP = rgb('#3d4558'), SOLE = rgb('#eef0f4'), GUN = rgb('#1b2030'), METAL = rgb('#707a90');
+const JEANS = rgb('#33466e'), JEANS2 = rgb('#304268'), VEST = rgb('#262b38'), STRAP = rgb('#3d4558'), SOLE = rgb('#eef0f4'), GUN = rgb('#1b2030'), METAL = rgb('#707a90'), GOLD = rgb('#e9bd55'), WOOD = rgb('#8a5a2a'), CUP = rgb('#ff5a3c'), GEM = [1.25, 1.3, 1.35];
 
 /**
  * at: { x, y, yaw }; walk: qadam fazasi; pace: 0 turibdi .. 1 yuguryapti; side: yonga yurish -1..1;
- * paint: [rang, nechta dog']; flash: oqarib turibdi (daxlsiz).
+ * paint: [rang, nechta dog']; ring: uzuk taqqan; bow: berilsa, qo'lida qurol o'rniga kamon (0..1 tortilgan); flash: oqarib turibdi (daxlsiz).
  */
-export function human(s, at, { color, walk, pace, kick = 0, paint, flash }) {
+export function human(s, at, { color, walk, pace, kick = 0, paint, flash, ring, bow }) {
   const tone = (c) => (flash ? c.map((v) => v * 0.35 + 0.65) : c);
   const cos = Math.cos(at.yaw), sin = Math.sin(at.yaw);
   const step = Math.sin(walk) * pace, bob = Math.abs(Math.cos(walk)) * 0.35 * pace;
@@ -55,20 +55,8 @@ export function human(s, at, { color, walk, pace, kick = 0, paint, flash }) {
   s.box(at, [0, 1.21, 13.4 + bob], [0.52, 0.1, 0.11], tone(LIP));
   body([[0, 0.05, 12.35, 1.15, 1.1], [0, 0.05, 12.9, 0.98, 0.98]], dark, 10); // yoqa
 
-  // --- Qo'llar va bo'yoq quroli ---
-  const g = 10.35 + bob - kick * 0.1, gx = 0.75;
-  for (const [k, hand, elbow] of [[1, [gx, 2.5, g - 0.45], [2.75, 0.5, 9.3 + bob]], [-1, [gx - 0.1, 4.3, g - 0.15], [-1.75, 2.3, 9.4 + bob]]]) {
-    const shoulder = [k * 2.15, 0, 11.65 + bob];
-    arm([k * 2.1, 0, 11.95 + bob], [k * 2.45, 0.08, 11.1 + bob], 0.72, 0.85, jacket);
-    arm(shoulder, elbow, 0.86, 0.66, jacket);
-    arm(elbow, hand, 0.66, 0.46, jacket);
-    arm(hand, [hand[0] + (k > 0 ? -0.1 : 0.35), hand[1] + 0.5, hand[2] + 0.15], 0.46, 0.4, SKIN, 7);
-  }
-  arm([gx, 0.9, g + 0.1], [gx, 4.2, g + 0.2], 0.42, 0.4, GUN);
-  arm([gx, 4.2, g + 0.2], [gx, 6.6, g + 0.2], 0.24, 0.24, METAL, 7);
-  arm([gx, 2.6, g], [gx, 2.3, g - 1.3], 0.3, 0.26, GUN, 6);
-  arm([gx, 3.1, g + 0.5], [gx, 3, g + 1.15], 0.34, 0.75, color, 8);
-  arm([gx, 3, g + 1.15], [gx, 2.95, g + 1.65], 0.75, 0.25, color, 8);
+  if (bow === undefined) gunArms();
+  else bowArms();
 
   // --- Tekkan bo'yoqlar ---
   const spots = [[-1.1, 1.72, 10.6, 0.75], [1.1, 1.62, 9.4, 0.6], [0.1, 1.75, 11.2, 0.6], [-1, 1.5, 8.7, 0.55], [1.4, 1.5, 11.3, 0.6], [0.1, 1.76, 9.9, 0.8]];
@@ -76,5 +64,43 @@ export function human(s, at, { color, walk, pace, kick = 0, paint, flash }) {
     const [ox, oy, z, r] = spots[i];
     const q = (dx, dz) => p(ox + dx * r * 1.6, oy + 0.18, z + bob + dz * r * 1.6);
     s.quad(q(1, -1), q(-1, -1), q(-1, 1), q(1, 1), TEX.splat, paint[0]);
+  }
+
+  function gunArms() {
+    // --- Qo'llar va bo'yoq quroli ---
+    const g = 10.35 + bob - kick * 0.1, gx = 0.75;
+    for (const [k, hand, elbow] of [[1, [gx, 2.5, g - 0.45], [2.75, 0.5, 9.3 + bob]], [-1, [gx - 0.1, 4.3, g - 0.15], [-1.75, 2.3, 9.4 + bob]]]) {
+      const shoulder = [k * 2.15, 0, 11.65 + bob];
+      arm([k * 2.1, 0, 11.95 + bob], [k * 2.45, 0.08, 11.1 + bob], 0.72, 0.85, jacket);
+      arm(shoulder, elbow, 0.86, 0.66, jacket);
+      arm(elbow, hand, 0.66, 0.46, jacket);
+      arm(hand, [hand[0] + (k > 0 ? -0.1 : 0.35), hand[1] + 0.5, hand[2] + 0.15], 0.46, 0.4, SKIN, 7);
+    }
+    if (ring) { // chap qo'lida, uzoqdan ham ko'rinsin deb asl o'lchamidan kattaroq
+      arm([gx - 0.06, 4.62, g - 0.09], [gx + 0.08, 4.78, g - 0.04], 0.56, 0.56, GOLD, 8);
+      body([[gx, 4.75, g + 0.42 - bob, 0.05, 0.05], [gx, 4.75, g + 0.68 - bob, 0.34, 0.34], [gx, 4.75, g + 0.86 - bob, 0.2, 0.2], [gx, 4.75, g + 0.88 - bob, 0.02, 0.02]], GEM, 8);
+    }
+    arm([gx, 0.9, g + 0.1], [gx, 4.2, g + 0.2], 0.42, 0.4, GUN);
+    arm([gx, 4.2, g + 0.2], [gx, 6.6, g + 0.2], 0.24, 0.24, METAL, 7);
+    arm([gx, 2.6, g], [gx, 2.3, g - 1.3], 0.3, 0.26, GUN, 6);
+    arm([gx, 3.1, g + 0.5], [gx, 3, g + 1.15], 0.34, 0.75, color, 8);
+    arm([gx, 3, g + 1.15], [gx, 2.95, g + 1.65], 0.75, 0.25, color, 8);
+  }
+
+  /** bow: 0 bo'sh turibdi .. 1 to'la tortilgan */
+  function bowArms() {
+    const h = 11.35 + bob, grip = [-0.35, 4.7, h], pull = [0.35, 3.9 - bow * 2.9, h + 0.05];
+    for (const [k, hand, elbow] of [[-1, grip, [-1.9, 2.4, h - 0.35]], [1, pull, [2.7, 1.5 - bow * 2.2, h - 0.1]]]) {
+      arm([k * 2.1, 0, 11.95 + bob], [k * 2.45, 0.08, 11.1 + bob], 0.72, 0.85, jacket);
+      arm([k * 2.15, 0, 11.65 + bob], elbow, 0.86, 0.66, jacket);
+      arm(elbow, hand, 0.66, 0.46, jacket);
+      arm(hand, [hand[0], hand[1] + 0.45, hand[2]], 0.48, 0.42, SKIN, 7);
+    }
+    if (ring) arm([grip[0] - 0.05, 4.9, h], [grip[0] + 0.05, 5.05, h], 0.6, 0.6, GOLD, 8);
+    const bend = (z) => [grip[0], 5.15 - (z * z) * (0.075 + bow * 0.055), h + z * (1 - bow * 0.06)];
+    for (let z = -4.6; z < 4.5; z += 1.15) arm(bend(z), bend(z + 1.15), 0.3 - Math.abs(z) * 0.03, 0.3 - Math.abs(z + 1.15) * 0.03, WOOD, 6);
+    for (const z of [-4.6, 4.6]) arm(bend(z), [pull[0], pull[1] + 0.3, pull[2]], 0.06, 0.06, WHITE, 4);
+    arm([pull[0], pull[1] + 0.3, pull[2]], [grip[0], pull[1] + 5, h + 0.1], 0.1, 0.1, WHITE, 5);
+    arm([grip[0], pull[1] + 5, h + 0.1], [grip[0], pull[1] + 5.3, h + 0.1], 0.32, 0.4, CUP, 7);
   }
 }

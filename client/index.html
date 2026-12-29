@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#070b16">
-  <meta name="description" content="Ikki kishilik onlayn poyga va bo‘yoq jangi. Yutqazgan hazil shart bajaradi!">
+  <meta name="description" content="Ikki kishilik onlayn poyga, bo‘yoq jangi va kamon. Yutqazgan hazil shart bajaradi!">
   <meta property="og:title" content="Gazni bos! 🏁">
   <meta property="og:description" content="Seni poygaga chaqirishyapti! Yutqazgan shart bajaradi.">
   <title>Gazni bos!</title>
@@ -49,6 +49,7 @@
         <span>Robot bilan:</span>
         <button type="submit" class="btn plain" id="btn-solo">🏎️ Poyga</button>
         <button type="submit" class="btn plain" id="btn-solo-duel">🎨 Jang</button>
+        <button type="submit" class="btn plain" id="btn-solo-archer">🏹 Kamon</button>
       </div>
     </form>
   </main>
@@ -98,6 +99,14 @@
         <li>Qutilar <b>3 zarbada</b> sinadi, devor sinmaydi.</li>
         <li>Kim avval <b>3 marta yutsa, kubok</b> uniki. Kubokni yutqazganga og‘ir shart!</li>
       </ul>
+      <ul class="tips" data-game="kamon">
+        <li>Ekranni <b>bosib turing</b>: devor ortidan turib, kamonni tortasiz. <b>Suring</b>: nishonga oling. <b>Qo‘yib yuboring</b>: o‘q uchadi!</li>
+        <li>Halqa <b>to‘lguncha</b> kuting: chala tortilgan o‘q pastga tushib ketadi.</li>
+        <li>Barmoq ekranda bo‘lmasa, devor ortida <b>yashirinasiz</b>, o‘q tegmaydi.</li>
+        <li>Tepadagi <b>🌬️ shamol</b> o‘qni suradi: teskari tomonga biroz oling. ◀ ▶ boshqa joyga yuguradi.</li>
+        <li>Gavda <b>1</b>, bosh <b>2</b>, uchib o‘tgan shar <b>1</b> ochko. <b>10 ochko</b> yig‘gan yutadi.</li>
+        <li>Kim avval <b>3 marta yutsa, kubok</b> uniki. Kubokni yutqazganga og‘ir shart!</li>
+      </ul>
       <ul class="tips" data-game="poyga">
         <li><b>GAZ</b>ni bosib turing: mashina tezlashadi. ◀ ▶ yo‘lakni almashtiradi.</li>
         <li>Burilish oldidagi <b>qizil chiziqlar</b>da <b>TORMOZ</b> bosing. Tez kirsangiz, sirpanib ketasiz!</li>
@@ -140,6 +149,10 @@
       <div class="duel-side" id="duel-me"><b></b><span></span><em id="duel-me-react"></em></div>
       <strong id="duel-clock"></strong>
       <div class="duel-side right" id="duel-peer"><b></b><span></span><em id="duel-peer-react"></em></div>
+    </div>
+    <div class="archer-pad" id="archer-pad">
+      <button id="archer-left" aria-label="Chapdagi joyga yugurish"><svg viewBox="0 0 24 24"><path d="M16 4L7 12l9 8z"/></svg></button>
+      <button id="archer-right" aria-label="O‘ngdagi joyga yugurish"><svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z"/></svg></button>
     </div>
     <div class="duel-pad" id="duel-pad">
       <button class="fire" id="pad-fire" aria-label="Otish"><span>OTISH</span><i></i><i></i><i></i><i></i></button>
@@ -192,12 +205,29 @@
       <div class="picker" id="result-car"></div>
       <button class="btn green" id="btn-again">Yana bir bor</button>
       <p class="hint" id="result-hint"></p>
+      <button class="btn plain ring-btn" id="btn-ring" hidden>💍 Uzuk berish</button>
       <div class="pair">
         <button class="btn plain" id="btn-picture">Rasmini ulashish</button>
         <button class="btn plain" data-leave>Chiqish</button>
       </div>
     </section>
   </main>
+
+  <!-- UZUK -->
+  <dialog id="ring" aria-labelledby="ring-title">
+    <canvas id="ring-sparks" aria-hidden="true"></canvas>
+    <div class="ring-body">
+      <h2 id="ring-title"></h2>
+      <button type="button" class="ring-box" id="ring-box" aria-label="Qutichani ochish"><canvas></canvas></button>
+      <p class="ring-text" id="ring-text"></p>
+      <form id="ring-form">
+        <input id="ring-input" type="text" autocomplete="off" enterkeyhint="send" placeholder="Xohlasangiz, so‘z yozing" aria-label="Uzukka qo‘shib yoziladigan so‘z">
+        <button type="submit" class="btn yellow">Uzukni berish</button>
+      </form>
+      <p class="hint" id="ring-hint" role="status"></p>
+      <div class="ring-actions" id="ring-actions"></div>
+    </div>
+  </dialog>
 
   <button class="icon vibro" id="btn-vibro" hidden></button>
   <button class="icon mute" id="btn-mute" aria-label="Ovozni o‘chirish"></button>

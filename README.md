@@ -84,6 +84,21 @@ Xonada **🎨 Bo‘yoq jangi** (katta xarita) yoki **⚡ Tezkor jang** (kichik m
 - 4 ta shar bor, vaqt bilan to‘ladi. Qutilar 3 zarbada sinadi, devor sinmaydi.
 - Tegishni server hal qiladi (`shared/duel.js`). Robot bilan o‘ynaganda xuddi shu kod brauzerda ishlaydi.
 
+### Kamon
+
+**🏹 Kamon**: ikki kamonchi ikki qal’a minorasida bir-biriga so‘rg‘ichli o‘q otadi. Hisob, kubok, shart va uzuk umumiy.
+
+- Bitta barmoq: maydonni bosib tursangiz, kamonchi turib kamonni tortadi, sursangiz nishonga oladi, qo‘yib yuborsangiz otadi. Bosilmaganda devor ortida yashirinadi va unga o‘q tegmaydi. ◀ ▶ boshqa ochiq joyga yuguradi.
+- Kompyuterda: sichqonchani bosib surish yoki probel (tortish) va ←→↑↓ (nishon), A va D yugurish.
+- Halqa to‘lguncha tortilsa, o‘q nishon markaziga boradi, chala tortilgani pastga tushadi. 2,6 soniyadan ko‘p ushlansa, qo‘l titraydi.
+- Shamol har 9 soniyada o‘zgaradi va o‘qni yonga suradi. Yo‘nalishi tepadagi belgi va bayroqlarda ko‘rinadi.
+- Gavda 1, bosh 2, uchib o‘tgan shar 1 ochko. 10 ochko yoki 90 soniya; teng bo‘lsa, birinchi tekkizgan yutadi. Tekkan o‘yinchi 1 soniya tura olmaydi.
+- Qoidalar va hakam `shared/archery.js` da: serverda ham, robot bilan o‘yinda ham shu kod ishlaydi.
+
+### Uzuk
+
+Natija ekranida **💍 Uzuk berish** bosilsa, raqibga quticha boradi (xohlasa, 60 belgigacha so‘z bilan). U ochib, **Qabul qilaman** yoki **Hozir emas** deb javob beradi, unga qadar yangi o‘yin boshlanmaydi. Har kim har o‘yindan keyin bir marta bera oladi. Qabul qilingan uzuk oluvchi xonadan chiqquncha saqlanadi: ismi yonida, jangda qo‘lida va natija rasmida ko‘rinadi. Yozilgan so‘z rasmga tushmaydi. Robot bilan o‘yinda yo‘q.
+
 ### Shart
 
 | Natija | Shart |
@@ -109,6 +124,8 @@ shared/            server va brauzer uchun umumiy
   bot.js           kompyuter haydovchi
   duel.js          bo‘yoq jangi qoidalari va hakami
   duelbot.js       jangdagi robot
+  archery.js       kamon qoidalari, o‘q uchishi va hakami
+  archerybot.js    kamonchi robot
   path.js          xaritada yo‘l topish (robot va ko‘zni eshikka burish)
   titles.js        hazil unvonlar
 server/
@@ -122,8 +139,13 @@ client/
   src/main.js      ekranlar va tarmoqni bog‘laydi
   src/ui.js        kirish, xona, natija ekranlari
   src/forfeit.js   natija ekranidagi shart bloki
+  src/ring.js      uzuk berish oynasi
+  src/ringart.js   uzuk, quticha va qo‘l rasmlari
   src/race.js      bitta poyga
   src/duelgame.js  bitta bo‘yoq jangi
+  src/bout.js      jang va kamonning umumiy qismi: ismlar, vaqt, reaksiyalar
+  src/archergame.js  bitta kamon o‘yini
+  src/archerview.js  minoralar va kamonni chizish
   src/duelview.js  jangni o‘yinchi ko‘zi bilan chizish
   src/human.js     raqibning odam qiyofasi
   src/watch.js     sovg‘a soat (3D)

@@ -93,8 +93,15 @@ export const sound = {
     noise(0.22, { freq: 900, to: 200, vol: 0.4 });
     tone(260, 0.25, { type: 'triangle', to: 110, vol: 0.24 });
   },
+  twang(vol = 1) { // kamon ipi
+    tone(190, 0.28, { type: 'triangle', to: 120, vol: 0.3 * vol });
+    noise(0.18, { freq: 2600, to: 700, vol: 0.2 * vol, type: 'bandpass' });
+  },
+  stick: () => { tone(300, 0.07, { type: 'sine', to: 140, vol: 0.3 }); tone(520, 0.09, { type: 'sine', at: 0.05, to: 900, vol: 0.14 }); }, // so'rg'ich yopishdi
+  pop: () => { noise(0.08, { freq: 3000, vol: 0.5, type: 'highpass' }); tone(900, 0.12, { type: 'square', to: 200, vol: 0.14 }); },
   crate: () => noise(0.25, { freq: 1200, to: 250, vol: 0.3, type: 'bandpass' }),
   react: () => tone(620, 0.12, { type: 'sine', to: 980, vol: 0.2 }),
+  sparkle: () => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(f, 0.35, { type: 'sine', at: i * 0.09, vol: 0.13 })),
   photo() {
     noise(0.09, { freq: 5000, vol: 0.3, type: 'highpass' });
     tone(1200, 0.5, { type: 'triangle', at: 0.08, to: 300, vol: 0.16 });
