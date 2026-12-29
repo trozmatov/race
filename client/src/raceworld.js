@@ -1,12 +1,11 @@
 // Poyga dunyosi: egiladigan yo'l, yer va to'rt manzara (shahar, Qizilqum, qorli dovon, Samarqand).
 // Dunyo o'qlari: x yonga, y = -masofa (oldinga qarab kamayadi), z tepaga; 1 birlik = 1 metr.
-import { LANES, TRACK_LENGTH } from '../../shared/constants.js';
+import { LANES, RAMP, TRACK_LENGTH } from '../../shared/constants.js';
 import { centerAt } from '../../shared/track.js';
 import { Geo, rgb } from './stage.js';
 import { MAT } from './textures.js';
 
 export const LANE = 9.4, HALF = LANE * LANES / 2;
-export const BRAKE_ZONE = 42;
 const SEG = 5, CHUNK = 24; // bir bo'lakda shuncha qadam
 const FROM = -80, TO = TRACK_LENGTH + 400;
 const WHITE = [1, 1, 1], TINT = { tint: 1 };
@@ -338,10 +337,10 @@ function board(way) {
   }
   return g;
 }
-/** Yo'l ustidagi darvoza: START, MARRA, TORMOZ. Yozuvi ekranda chiziladi */
+/** Yo'l ustidagi darvoza: START, MARRA. Yozuvi ekranda chiziladi */
 export const GATE = { z: 25.4, tall: 5.2 };
-function gate(kind) {
-  const g = new Geo(6000), X = HALF + 3.2, { z, tall } = GATE, red = kind === 'tormoz', main = red ? C.red : rgb('#1d2744');
+function gate() {
+  const g = new Geo(6000), X = HALF + 3.2, { z, tall } = GATE, main = rgb('#1d2744');
   for (const k of [-1, 1]) {
     g.paint(C.steel);
     for (const [dx, dy] of [[-0.7, -0.7], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7]]) g.lathe(k * X + dx, dy, [[-1, 0.16], [z + tall, 0.16]], 6);
@@ -351,13 +350,10 @@ function gate(kind) {
   }
   g.paint(main, MAT.plain, glow(0.25));
   g.block(-X, X, -0.7, 0.7, z, z + tall, 0.2);
-  if (!red) for (const y of [-0.8, 0.8]) for (let r = 0; r < 2; r++) for (let i = 0; i < 32; i++) for (const base of [z, z + tall - 1.3]) {
+  for (const y of [-0.8, 0.8]) for (let r = 0; r < 2; r++) for (let i = 0; i < 32; i++) for (const base of [z, z + tall - 1.3]) {
     g.paint((i + r) % 2 ? C.white : C.black, MAT.plain, glow((i + r) % 2 ? 0.5 : 0));
     const w = X * 2 / 32, x = -X + i * w, h = base + r * 0.65;
     g.quad([x, y, h], [x + w, y, h], [x + w, y, h + 0.65], [x, y, h + 0.65], [0, Math.sign(y), 0]);
-  } else {
-    g.paint([1, 0.85, 0.5], MAT.plain, glow(2.5));
-    for (const x of [-X + 2.2, X - 2.2]) for (const s of [-1, 1]) g.tube([x, s * 0.7, z + tall / 2, 0.95, x, s * 1, z + tall / 2, 0.85], 2, 14);
   }
   return g;
 }
@@ -372,6 +368,48 @@ function bolt() {
   for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.283; ring.push(Math.cos(a) * 2.9, 0, Math.sin(a) * 2.9, 0.17); }
   g.paint(rgb('#59d7ff'), MAT.plain, glow(1.6));
   g.tube(ring, 29, 7);
+  return g;
+}
+/** Sirli quti: lentali sandiq */
+function mystery() {
+  const g = new Geo(6000), s = 2;
+  g.paint(rgb('#7a55ff'), MAT.plain, glow(0.55));
+  g.block(-s, s, -s, s, -s, s, 0.3);
+  g.paint(rgb('#ffe9b0'), MAT.plain, glow(0.8));
+  g.block(-0.45, 0.45, -s - 0.12, s + 0.12, -s - 0.12, s + 0.12, 0.08);
+  g.block(-s - 0.12, s + 0.12, -0.45, 0.45, -s - 0.12, s + 0.12, 0.08);
+  for (const k of [-1, 1]) { // bant
+    const loop = [];
+    for (let i = 0; i <= 16; i++) { const a = i / 16 * 6.283; loop.push(k * (0.85 - Math.cos(a) * 0.85), 0, s + 0.75 + Math.sin(a) * 0.6, 0.2); }
+    g.tube(loop, 17, 6);
+  }
+  return g;
+}
+/** Tarvuz po'chog'i: ichi qizil kosa */
+function peel() {
+  const g = new Geo(4000);
+  g.paint(rgb('#2f9e3f'), MAT.plain, glow(0.25));
+  g.lathe(0, 0, [[0.05, 0.05], [0.15, 1.1], [0.6, 1.9], [1.3, 2.3], [1.35, 2.1]], 22);
+  g.paint(rgb('#f4ffe0'), MAT.plain, glow(0.4));
+  g.lathe(0, 0, [[1.36, 2.12], [1.3, 1.9]], 22);
+  g.paint(rgb('#ff3b3b'), MAT.plain, glow(0.5));
+  g.lathe(0, 0, [[1.3, 1.9], [0.75, 1.3], [0.6, 0.05]], 22);
+  return g;
+}
+/** Tramplin: uchi y = 0 da, boshi orqada (kamera tomonda) */
+function ramp() {
+  const g = new Geo(3000), w = LANE * 0.47, L = RAMP.long, H = RAMP.high, up = [0, -H / Math.hypot(L, H), L / Math.hypot(L, H)], n = 6;
+  const at = (k) => [-L * (1 - k), H * k];
+  for (let i = 0; i < n; i++) {
+    const [y0, z0] = at(i / n), [y1, z1] = at((i + 1) / n);
+    g.paint(rgb(i % 2 ? '#ff8a1f' : '#ffe14a'), MAT.plain, glow(i % 2 ? 0.45 : 0.75));
+    g.quad([-w, y0, z0 + 0.05], [w, y0, z0 + 0.05], [w, y1, z1 + 0.05], [-w, y1, z1 + 0.05], up);
+  }
+  g.paint(rgb('#3a4568'));
+  for (const s of [-1, 1]) g.quad([s * w, -L, 0], [s * w, 0, 0], [s * w, 0, H], [s * w, -L, 0.05], [s, 0, 0]);
+  g.quad([-w, 0, 0], [w, 0, 0], [w, 0, H], [-w, 0, H], [0, 1, 0]);
+  g.paint(rgb('#ffffff'), MAT.plain, glow(1.1));
+  for (const s of [-1, 1]) g.tube([s * w, -L, 0.15, 0.2, s * w, 0, H + 0.15, 0.2], 2, 6);
   return g;
 }
 function chevron() {
@@ -457,7 +495,7 @@ export const WORLDS = {
     },
   },
 };
-const COMMON = () => ({ tochap: board(-1), toong: board(1), start: gate('start'), marra: gate('marra'), tormoz: gate('tormoz'), bolt: bolt(), chevron: chevron() });
+const COMMON = () => ({ tochap: board(-1), toong: board(1), start: gate(), marra: gate(), bolt: bolt(), chevron: chevron(), mystery: mystery(), peel: peel(), ramp: ramp() });
 
 /** Bitta poyga yo'li: { chunks: [{ from, to, mesh }], props: [{ mesh, x, y, z, yaw, k, tint, d }] (d bo'yicha tartiblangan) } */
 export class RaceWorld {
@@ -503,7 +541,6 @@ export class RaceWorld {
     if (track) {
       put('marra', TRACK_LENGTH);
       for (const t of track.turns) {
-        put('tormoz', t.from - BRAKE_ZONE + 4);
         for (let d = t.from + 12; d < t.to; d += 17) put(t.side > 0 ? 'toong' : 'tochap', d, -t.side * (HALF + 4.2), Math.atan((this.x(d + 2) - this.x(d - 2)) / 4));
       }
     }
@@ -524,7 +561,6 @@ export class RaceWorld {
       }
       return Math.min(1.1, sum);
     };
-    const zones = track ? track.turns.filter((t) => t.from - BRAKE_ZONE < from + SEG * CHUNK && t.from > from - 1) : [];
     const cols = [-250, -170, -120, -86, -62, -46, -34, -26, -21, -18, -16.4, -15.4];
     for (let i = 0; i < CHUNK; i++) {
       const d0 = from + i * SEG, d1 = d0 + SEG, x0 = this.x(d0), x1 = this.x(d1), odd = Math.round(d0 / SEG) & 1;
@@ -557,11 +593,6 @@ export class RaceWorld {
         }
       }
       if (from < 12 && d0 === 5 || track && d0 === TRACK_LENGTH) this.#checker(g, d0 === 5 ? 8 : TRACK_LENGTH);
-    }
-    for (const t of zones) for (let i = 0; i < 7; i++) { // tormoz chiziqlari: burilishga yaqinlashgan sari zich
-      const d = t.from - 2 - i * BRAKE_ZONE / 7, x0 = this.x(d), x1 = this.x(d + 1.7);
-      g.paint(mix(C.red, roadC, i * 0.07), MAT.asphalt, glow(0.5));
-      g.quad([x0 - HALF + 0.9, -d, 0.045], [x0 + HALF - 0.9, -d, 0.045], [x1 + HALF - 0.9, -d - 1.7, 0.045], [x1 - HALF + 0.9, -d - 1.7, 0.045], [0, 0, 1]);
     }
     return g;
   }

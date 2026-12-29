@@ -11,6 +11,7 @@
     "dev": "concurrently -k -n server,client \"node --watch server/index.js\" \"vite\"",
     "build": "vite build",
     "start": "node server/index.js",
+    "telefon": "node scripts/telefon.mjs",
     "test": "node --test --test-timeout=20000 test/*.test.js"
   },
   "dependencies": {

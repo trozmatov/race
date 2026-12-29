@@ -1,12 +1,13 @@
 // Poygadan keyingi hazil unvonlar. Har biri: [belgi, nom, sabab, vazn]. Vazn 0 bo'lsa mos emas,
-// kattasi yutadi. s: { won, start, clean, skids, braked, turns, shots, tank, pickups, draft, lead, reacts }
+// kattasi yutadi. s: { won, start, clean, turns, shots, tank, pickups, draft, bumps, flips, slips, lead, reacts }
 const RULES = [
   (s) => ['🚀', 'Raketa start', 'chiroq bilan birga otildi', s.start === 'perfect' ? 3 : 0],
   (s) => ['🐇', 'Shoshqaloq', 'sanoq tugashini kutmadi', s.start === 'early' ? 5 : 0],
-  (s) => ['🌀', 'Burilish ustasi', `${s.turns} burilishning hammasi toza`, s.turns >= 5 && s.clean === s.turns ? 7 : 0],
-  (s) => ['🧊', 'Muz ustida raqqosa', `${s.skids} marta sirpandi`, s.skids >= 3 ? 3 + s.skids : 0],
-  (s) => ['🦶', 'Tormozni unutgan', 'pedal borligini bilmay qoldi', s.turns >= 5 && s.braked < 0.3 ? 9 : 0],
-  (s) => ['🐌', 'Ehtiyotkor haydovchi', `${Math.round(s.braked)} soniya tormoz bosdi`, s.braked >= 10 ? 5 : 0],
+  (s) => ['🌀', 'Burilish ustasi', `${s.turns} burilishning hammasini ichkaridan o‘tdi`, s.turns >= 5 && s.clean === s.turns ? 7 : 0],
+  (s) => ['🧭', 'Aylanma yo‘l ishqibozi', `${s.turns - s.clean} burilishda ichkariga kirmadi`, s.turns >= 5 && s.clean <= 2 ? 8 : 0],
+  (s) => ['🤸', 'Akrobat', `havoda ${s.flips} marta aylandi`, s.flips >= 3 ? 5 + s.flips / 2 : 0],
+  (s) => ['🥊', 'Bamper ustasi', `raqibni ${s.bumps} marta turtdi`, s.bumps >= 4 ? 6 : 0],
+  (s) => ['🍉', 'Tarvuz muxlisi', `po‘choqda ${s.slips} marta sirg‘aldi`, s.slips >= 2 ? 7 : 0],
   (s) => ['🔥', 'Nitro ochko‘zi', `${s.shots} ta zarba`, s.shots >= 13 ? 5 : 0],
   (s) => ['🐿️', 'Nitro xasisi', 'marraga to‘la bak bilan keldi', s.tank > 0.66 ? 6 : 0],
   (s) => ['⚡', 'Chaqmoq ovchisi', `${s.pickups} ta ⚡ yig‘di`, s.pickups >= 13 ? 4 : 0],
@@ -67,7 +68,7 @@ export function pickTitles(list, rules = RULES) {
 }
 const score = ([, name, , weight], last) => weight - (name === last ? 4 : 0);
 
-const NUMBERS = { clean: 40, skids: 40, braked: 150, turns: 40, shots: 60, tank: 1, pickups: 60, draft: 200, lead: 1, reacts: 400 };
+const NUMBERS = { clean: 40, turns: 40, shots: 60, tank: 1, pickups: 60, draft: 200, bumps: 99, flips: 30, slips: 30, lead: 1, reacts: 400 };
 
 /** players: Duel yoki Archery o'yinchilari, winner: 0 | 1 | null, last: [oldingi unvonlar] */
 export function duelTitles(players, winner, last = [], game = '') {

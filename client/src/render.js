@@ -1,4 +1,4 @@
-import { LANES, TRACK_LENGTH } from '../../shared/constants.js';
+import { LANES, RAMP, TRACK_LENGTH } from '../../shared/constants.js';
 import { centerAt } from '../../shared/track.js';
 import { drawItem, drawSnow, STYLES } from './scenery.js';
 import { CAR_PAD, carSprite, nitroSprite } from './draw.js';
@@ -6,10 +6,9 @@ import { Effects } from './effects.js';
 import { RaceView } from './raceview.js';
 
 const VIEW_METERS = 85; // ekran balandligiga sig'adigan masofa
-const BRAKE_ZONE = 42; // metr
 const LANE_METERS = 9.4;
 const CAR_METERS = 9.6;
-const SPARKS = { start: ['#35f28a', '#ffffff'], pickup: ['#ffe14a', '#ffffff'], clean: ['#22b8ff', '#35f28a', '#ffffff'] };
+const SPARKS = { start: ['#35f28a', '#ffffff'], pickup: ['#ffe14a', '#ffffff'], clean: ['#22b8ff', '#35f28a', '#ffffff'], box: ['#8a6cff', '#ffe14a'], bumpLeft: ['#ff9a3a', '#ffe14a'], bumpRight: ['#ff9a3a', '#ffe14a'] };
 const CAR_Y = 0.64; // mashina ekranning qayerida turadi
 const PANEL_H = 158; // pastdagi boshqaruv paneli
 const HUD_H = 96; // tepadagi ko'rsatkichlar balandligi
@@ -67,7 +66,7 @@ export class Renderer {
 
   /**
    * scene: { d, now, dt, track?, theme?, taken?, me?, peer?, peerAlpha?, close?, flash? }
-   * me/peer: { d, lanePos, tilt, color, model, nitro, draft, brake, name, emoji }; close: yaqinlashtirish (foto-finish)
+   * me/peer: { d, lanePos, tilt, color, model, nitro, draft, name, emoji }; close: yaqinlashtirish (foto-finish)
    */
   draw(scene) {
     const { g, w, h, effects } = this;
@@ -111,9 +110,9 @@ export class Renderer {
     this.#line(0, 'START');
     if (scene.track) {
       this.#line(TRACK_LENGTH, 'MARRA');
-      this.#brakeZones();
       this.#chevrons(now);
       this.#items(scene.track.items, scene.taken, now);
+      this.#extras(scene);
     }
     if (scene.peer) this.#car(scene.peer, scene.peerAlpha ?? 0.46, now);
     if (scene.me) this.#car(scene.me, 1, now);
@@ -208,23 +207,6 @@ export class Renderer {
     }
   }
 
-  /** Burilish oldidagi qizil chiziqlar: shu yerda tormoz bosiladi. */
-  #brakeZones() {
-    const { g } = this;
-    for (const t of this.track.turns) {
-      if (t.from < this.camera - 32 || t.from - BRAKE_ZONE > this.camera + 95) continue;
-      for (let i = 0; i < 7; i++) {
-        const d = t.from - 2 - i * (BRAKE_ZONE / 7), x = this.roadX + this.bend(d);
-        g.fillStyle = `rgba(255,70,82,${(0.75 - i * 0.08).toFixed(2)})`;
-        g.fillRect(x, this.yOf(d), this.roadW, this.ppm * 1.7);
-      }
-      g.fillStyle = '#ffffff';
-      g.font = `${Math.round(this.laneW * 0.42)}px "Russo One", sans-serif`;
-      g.textAlign = 'center';
-      g.fillText('TORMOZ', this.w / 2 + this.bend(t.from), this.yOf(t.from + 4));
-    }
-  }
-
   /** Burilishdagi tez (ichki) yo'lak: yashil strelkalar. */
   #chevrons(now) {
     const { g } = this;
@@ -299,6 +281,22 @@ export class Renderer {
     }
   }
 
+  /** Tramplin, quti va po'choqlar (2D) */
+  #extras({ track, taken, peels = [], laid = [] }) {
+    const { g, laneW, ppm } = this;
+    for (const r of track.ramps ?? []) {
+      g.fillStyle = '#ff8a1f';
+      g.fillRect(this.laneX(r.lane, r.d) - laneW * 0.45, this.yOf(r.d), laneW * 0.9, RAMP.long * ppm);
+      g.fillStyle = '#ffe14a';
+      for (const k of [0, 0.4, 0.8]) g.fillRect(this.laneX(r.lane, r.d) - laneW * 0.45, this.yOf(r.d) + k * RAMP.long * ppm, laneW * 0.9, RAMP.long * ppm * 0.2);
+    }
+    g.font = `${Math.round(laneW * 0.55)}px system-ui, sans-serif`;
+    g.textAlign = 'center';
+    const put = (text, lane, d) => { if (d > this.camera - 32 && d < this.camera + 95) g.fillText(text, this.laneX(lane, d), this.yOf(d) + laneW * 0.2); };
+    for (const b of track.boxes ?? []) if (!taken?.has(b.id)) put('🎁', b.lane, b.d);
+    for (const p of [...peels, ...laid]) put('🍉', p.l, p.d);
+  }
+
   #car(car, alpha, now) {
     const { g, carLen } = this;
     const x = this.laneX(car.lanePos, car.d);
@@ -307,7 +305,15 @@ export class Renderer {
     g.save();
     g.globalAlpha = alpha;
     g.translate(x, y);
-    g.rotate((car.tilt || 0) + this.angle(car.d));
+    g.rotate((car.tilt || 0) + this.angle(car.d) + (car.slip ? now * 9 : 0));
+    if (car.shield) {
+      g.strokeStyle = '#8fe3ff';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(0, 0, carLen * 0.62, 0, 7);
+      g.stroke();
+    }
+    if (car.z) g.scale((1 + car.z * 0.05) * (Math.cos(car.roll || 0) || 0.1), 1 + car.z * 0.05);
     if (car.draft) this.#wind(now);
     if (car.nitro) {
       for (const side of [-1, 1]) {
@@ -329,16 +335,6 @@ export class Renderer {
     }
     const s = carLen * CAR_PAD;
     g.drawImage(carSprite(car.color, carLen * 2, car.model), -s / 2, -s / 2, s, s);
-    if (car.brake) { // to'xtash chiroqlari
-      for (const side of [-1, 1]) {
-        g.fillStyle = 'rgba(255,60,70,.4)';
-        g.beginPath();
-        g.arc(side * carLen * 0.17, carLen * 0.46, carLen * 0.15, 0, 7);
-        g.fill();
-        g.fillStyle = '#ff9aa0';
-        g.fillRect(side * carLen * 0.17 - carLen * 0.07, carLen * 0.43, carLen * 0.14, carLen * 0.05);
-      }
-    }
     g.restore();
 
     if (car.emoji) this.#emoji(car.emoji, x, y - carLen * 0.95);

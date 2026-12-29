@@ -11,6 +11,7 @@ import { warmDuel } from './duelview.js';
 import { DuelGame } from './duelgame.js';
 import { freezeForfeit, initForfeit } from './forfeit.js';
 import { canVibrate, isVibrating, toggleVibration } from './haptics.js';
+import { canTilt, enableTilt, isTilt, tiltLive, toggleTilt } from './tilt.js';
 import { hud } from './hud.js';
 import { lockPage } from './input.js';
 import { request, serverNow, session, socket, syncClock } from './net.js';
@@ -20,7 +21,7 @@ import { closeRing, initRing, paintRing } from './ring.js';
 import { Replay } from './replay.js';
 import { resultImage, shareImage } from './share.js';
 import {
-  $, checkProfile, colorName, hexOf, initGames, initHome, initMaps, initPickers, initQuality, notice, paintGames, paintLobby, paintMaps, paintMute, paintResult, paintSoloResult, paintVibration,
+  $, checkProfile, colorName, hexOf, initGames, initHome, initMaps, initPickers, initQuality, notice, paintGames, paintLobby, paintMaps, paintMute, paintResult, paintSoloResult, paintTilt, paintVibration,
   paintPicker, picture, profile, setInvite, show,
 } from './ui.js';
 
@@ -102,6 +103,7 @@ function startSolo() {
   };
   document.body.dataset.game = soloGame;
   if (soloGame !== 'poyga') return soloDuel(rival);
+  startTilt();
   show('race');
   race = new Race({
     renderer, hud, seed: Math.floor(Math.random() * 2 ** 31), startAt: Date.now() + COUNTDOWN_MS,
@@ -121,7 +123,7 @@ function startSolo() {
         finale([ms, botMs], () => {
           paintSoloResult({
             me: profile, bot: rival, mine: { ms }, theirs: { ms: botMs }, won, titles, game: soloGame,
-            hint: won ? 'Keyingi safar Robot kuchliroq haydaydi.' : 'Burilishda yashil yo‘lakni tanlang!',
+            hint: won ? 'Keyingi safar Robot kuchliroq haydaydi.' : 'Burilishda yashil strelkalar tomonda yuring!',
           });
           celebrate(won);
         });
@@ -189,15 +191,17 @@ function startOnline(info) {
   show('race');
   race = new Race({
     renderer, hud, seed: info.seed, theme: THEMES[info.theme], startAt: info.startAt, clock: serverNow,
-    me: toRacer(me), peer: toRacer(peer), resume: info.you,
+    me: toRacer(me), peer: toRacer(peer), resume: info.you, side: info.side,
     onState: (s) => { if (socket.connected) socket.volatile.emit('state', s); },
     onReact: (i) => socket.volatile.emit('react', i),
+    onPeel: (p) => socket.emit('race:peel', p), onSlip: (id) => socket.emit('race:slip', id),
     onFinish: (ms, stats) => {
       unsentFinish = { ms, stats };
       sendFinish();
       paintBanner();
     },
   });
+  startTilt();
   if (info.staked && !info.you) hud.toast('Ikki karra yoki hech narsa!');
   if (info.finished !== null) race.car.finishTime = info.finished / 1000;
   if (info.peer) race.motion.push(info.peer);
@@ -326,6 +330,8 @@ socket.on('room:state', (state) => { if (state.players.some((p) => p.id === myId
 socket.on('race:start', (info) => startOnline(info));
 socket.on('race:result', (data) => showResult(data));
 socket.on('peer:state', (s) => race?.motion?.push(s));
+socket.on('peer:peel', (p) => race?.car?.peels?.push(p));
+socket.on('peer:slip', (id) => race?.peerSlipped?.(id));
 socket.on('duel:peer', (s) => race?.peerMove?.(s));
 socket.on('duel:event', (e) => race?.onEvent?.(e));
 socket.on('peer:react', (i) => race?.showReaction('peer', i));
@@ -367,6 +373,7 @@ $('home-form').addEventListener('submit', async (e) => {
   const alone = { 'btn-solo': 'poyga', 'btn-solo-duel': 'boyoq', 'btn-solo-archer': 'kamon' }[action];
   if (alone) {
     soloGame = alone;
+    if (soloGame === 'poyga') await enableTilt(); // sanoq ruxsat oynasi ortida o'tib ketmasin
     if (soloGame !== 'boyoq') return startSolo();
     paintMaps(soloPick);
     return show('maps');
@@ -413,6 +420,7 @@ $('btn-again').onclick = () => {
   else toggleReady();
 };
 function toggleReady() {
+  if (room?.game === 'poyga') startTilt();
   const me = room?.players.find((p) => p.id === myId);
   if (!me) return;
   if (!socket.connected) return;
@@ -476,6 +484,21 @@ async function copyInvite() {
 }
 
 $('btn-vibro').onclick = () => paintVibration(toggleVibration());
+$('btn-tilt').onclick = () => {
+  paintTilt(toggleTilt());
+  startTilt();
+};
+/** Giroskopni yoqish: faqat tugma bosilganda (iPhone ruxsat so'raydi). Bo'lmasa, sababini aytadi. */
+let tiltTold = false;
+async function startTilt() {
+  const got = await enableTilt();
+  if (got === 'off') return;
+  await new Promise((done) => { setTimeout(done, got === 'ok' && !race ? 0 : 600); }); // datchik uyg'onsin
+  if (tiltTold || !race || tiltLive()) return;
+  tiltTold = true;
+  hud.toast({ http: 'Giroskop bu manzilda ishlamaydi: https kerak', denied: 'Datchikka ruxsat yo‘q: ◀ ▶' }[got] ?? 'Datchik topilmadi: ◀ ▶ bilan buring');
+}
+for (const id of ['pad', 'game']) $(id).addEventListener('click', () => { if (race?.car) startTilt(); }); // sahifa yangilangandan keyin
 $('btn-mute').onclick = () => paintMute(toggleMute());
 for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, unlockAudio);
 document.addEventListener('click', (e) => { if (e.target.closest('.btn, .swatch, .picker button, .games button, .maps button')) sound.click(); });
@@ -510,6 +533,8 @@ $('btn-maps-back').onclick = () => show('home');
 paintMute(isMuted());
 paintVibration(isVibrating());
 $('btn-vibro').hidden = !canVibrate;
+$('btn-tilt').hidden = !canTilt;
+paintTilt(isTilt());
 const inviteCode = new URLSearchParams(location.search).get('xona');
 if (/^\d{4}$/.test(inviteCode ?? '')) {
   if (session.get()?.code !== inviteCode) session.set(null); // yangi taklif eski xonadan ustun

@@ -14,8 +14,8 @@ export function makeRandom(seed) {
 const TURN_SHIFT = 13; // burilishda yo'l necha metr yonga ketadi
 
 /**
- * Yo'l: { turns: [{ from, to, side }], items: [{ id, d, lane }] }
- * side: -1 chapga, 1 o'ngga. Ichki yo'lak shu tomonda. items: ⚡ nitro.
+ * Yo'l: { turns: [{ from, to, side }], items, boxes, ramps: [{ id, d, lane }] }
+ * side: -1 chapga, 1 o'ngga. Ichki yo'lak shu tomonda. items: ⚡ nitro; boxes: sirli quti; ramps: tramplin (d: uchi).
  */
 export function buildTrack(seed) {
   const rnd = makeRandom(seed);
@@ -33,7 +33,18 @@ export function buildTrack(seed) {
     lane = (lane + 1 + Math.floor(rnd() * (LANES - 1))) % LANES;
     items.push({ id: items.length, d, lane });
   }
-  return { turns, items };
+  // To'g'ri yo'llar navbat bilan: juftida tramplin, toqida ikkita sirli quti. Birinchisida ham quti.
+  const boxes = [], ramps = [];
+  const row = (d) => { const free = Math.floor(rnd() * LANES); for (let l = 0; l < LANES; l++) if (l !== free) boxes.push({ id: `b${boxes.length}`, d, lane: l }); };
+  row(150);
+  turns.forEach((t, i) => {
+    if (i % 2) return row(t.to + 65);
+    const d = t.to + 45, near = items.filter((n) => Math.abs(n.d - d) < 20).map((n) => n.lane);
+    let l = Math.floor(rnd() * LANES);
+    while (near.includes(l)) l = (l + 1) % LANES;
+    ramps.push({ id: `r${i}`, d, lane: l });
+  });
+  return { turns, items, boxes, ramps };
 }
 
 export const turnAt = (track, d) => track.turns.find((t) => d >= t.from && d < t.to) ?? null;

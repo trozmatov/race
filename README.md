@@ -24,7 +24,9 @@ npm test         # qoidalar va server testlari
 ```
 
 3000-port band bo‘lsa: `PORT=3100 npm run dev`.
-Ikki kishi bo‘lib sinash uchun ikkita alohida oyna oching. Bir Wi-Fi’dagi telefon uchun `npm run dev` ko‘rsatgan **Network** manzilini oching.
+Ikki kishi bo‘lib sinash uchun ikkita alohida oyna oching.
+
+Telefonda sinash (bir Wi-Fi): `npm run build`, keyin `npm run telefon` va u ko‘rsatgan **https** manzil. Giroskop faqat https’da ishlaydi; sertifikat shu kompyuterda yasalgani uchun telefon bir marta ogohlantiradi. Railway’da https tayyor.
 
 ## Qoidalar
 
@@ -32,17 +34,13 @@ Yo‘lda to‘siq yo‘q: ikki mashina marraga kim birinchi yetishini hal qiladi
 
 | | |
 |---|---|
-| Yo‘lak | ◀ ▶, yo‘lning chap/o‘ng yarmi yoki ← → |
-| GAZ | ushlab tursangiz tezlashadi (↑). Uzatmalar yo‘q |
-| TORMOZ | ushlab tursangiz sekinlashadi (↓). Burilish oldidagi qizil chiziqlarda bosing |
-| Burilish | juda tez kirsangiz, mashina tashqi yo‘lakka sirpanib, tezligini yo‘qotadi. Toza o‘tsangiz, chiqishda turtki va nitro olasiz. Burilish ichida GAZ xavfsiz tezlikdan oshirmaydi |
-| Nitro | toza burilish va ⚡ dan yig‘iladi. Har bosish (probel) bitta zarba, bakka 3 ta sig‘adi. Burilishda yoqsangiz, sirpanasiz |
+| Burish | telefonni rul kabi qiyshaytiring. Datchik bo‘lmasa yoki o‘chirilsa: ◀ ▶, yo‘lning chap/o‘ng yarmi yoki ← → |
+| GAZ | ushlab tursangiz tezlashadi (↑). Tormoz va uzatmalar yo‘q |
+| Burilish | ichki tomoni (yashil strelkalar) 8% tezroq, tashqi tomoni shuncha sekin. Ichkaridan chiqsangiz, turtki va nitro olasiz |
+| Nitro | burilish va ⚡ dan yig‘iladi. Har bosish (probel) bitta zarba, bakka 3 ta sig‘adi |
 | ⚡ | zarbaning uchdan birini beradi |
-| Yashil yo‘lak | burilishning ichki tomoni: 8% tezroq, tashqi tomoni shuncha sekin |
 | Havo oqimi | raqibning orqasidan yursangiz, tezlashasiz va nitro to‘ladi |
 | Zo‘r start | «KETDIK!» chiqqach 0,35 soniya ichida GAZ bosing. Erta bossangiz, imkoniyat ketadi |
-
-Tormozni umuman bosmasangiz ham marraga yetasiz, faqat 10 soniyadan ko‘proq kechikib.
 
 **Kompyuter bilan poyga:** raqib yutsangiz kuchayadi, yutqazsangiz yengillashadi.
 
@@ -53,7 +51,7 @@ Tormozni umuman bosmasangiz ham marraga yetasiz, faqat 10 soniyadan ko‘proq ke
 | Sport | hammasi o‘rtacha | – |
 | Matiz | burilishda tezroq yuradi | to‘g‘ri yo‘lda biroz sekin |
 | Drift | burilishdan otilib chiqadi | nitrosi qisqaroq |
-| Muskul | nitrosi uzunroq | tormozi sustroq |
+| Muskul | nitrosi uzunroq | burilishdan sekinroq chiqadi |
 | Yuk mashinasi | raqib orqasida juda tez | sekin jo‘naydi |
 
 Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini tekshiradi. Mashinani xonada va poygalar orasida almashtirish mumkin.
@@ -61,6 +59,9 @@ Sonlari `shared/cars.js` da. O‘zgartirsangiz, `npm test` ularning tengligini t
 ### Kubok, unvon va hazillar
 
 - **Kubok:** kim avval 3 marta yutsa, kubok uniki. Keyin hisob noldan boshlanadi.
+- **Turtish:** yonma-yon mashinalar bir-birini itaradi. Turtayotgan va og‘irroq mashina kamroq suriladi (`mass`, `shared/cars.js`).
+- **Sirli quti:** 🍉 po‘choq (orqaga tashlanadi, bosgan raqib sirg‘aladi), 🛡️ qalqon (9 soniya, bitta po‘choqdan saqlaydi), 🧲 magnit (oldindagi raqibga tortadi). Orqada qolganga magnit ko‘proq chiqadi. Kompyuterda E yoki Enter.
+- **Tramplin:** uchgan zahoti bursangiz, mashina to‘la aylanadi va nitro oladi; kech bursangiz, sekinlashadi. Sonlari `shared/constants.js` da (`TOUCH`, `RAMP`).
 - **Unvonlar:** har poygadan keyin ikkalasiga haydashiga qarab hazil unvon beriladi.
 - **Reaksiyalar:** poyga paytida 😂 😱 👋 🐢 (kompyuterda 1–4) raqibning ekranida ham chiqadi.
 - **Foto-finish:** farq 0,4 soniyadan kam bo‘lsa, marra sekin ko‘rsatiladi.
@@ -127,7 +128,7 @@ Shart hal bo‘lmaguncha oddiy yangi poyga boshlanmaydi.
 shared/            server va brauzer uchun umumiy
   constants.js     tezlik, masofa, vaqtlar, ranglar (balans shu yerda)
   track.js         seed bo‘yicha burilishlar va ⚡
-  car.js           mashina fizikasi: gaz, tormoz, burilish, nitro, havo oqimi
+  car.js           mashina fizikasi: gaz, rul, burilish, nitro, havo oqimi
   cars.js          mashinalar va ularning xususiyatlari
   bot.js           kompyuter haydovchi
   duel.js          bo‘yoq jangi qoidalari va hakami
@@ -145,6 +146,7 @@ server/
 client/
   index.html
   src/main.js      ekranlar va tarmoqni bog‘laydi
+  src/tilt.js      telefonni qiyshaytirib burish (giroskop)
   src/ui.js        kirish, xona, natija ekranlari
   src/forfeit.js   natija ekranidagi shart bloki
   src/ring.js      uzuk berish oynasi

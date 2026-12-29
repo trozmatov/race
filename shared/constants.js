@@ -6,15 +6,10 @@ export const TRACK_LENGTH = 3150; // metr (taxminan 60 soniya)
 export const TOP_SPEED = 54; // m/s, GAZ bilan
 export const GAS_RATE = 1.15; // GAZda tezlashish keskinligi
 export const COAST_RATE = 0.3; // hech narsa bosilmasa, sekinlashish
-export const BRAKE = 42; // TORMOZ, m/s²
 
-export const TURN_SPEED = 40; // burilishning xavfsiz tezligi: GAZ undan oshirmaydi, lekin tez kirilsa, mashina sirpanadi
 export const TURN_BONUS = 0.08; // burilishda ichki yo'lak shuncha tez, tashqisi shuncha sekin
-export const SLIP_MARGIN = 3; // xavfsiz tezlikdan shuncha oshsa ham ushlaydi
-export const SLIP_TIME = 0.3; // undan tez kirgan mashina shuncha soniyada sirpanib ketadi
-export const SKID_TIME = 0.8; // sirpanish davomi
-export const SKID_SPEED = 22; // sirpanganda tushadigan tezlik
-export const EXIT_KICK = 9; // toza burilishdan chiqishdagi turtki
+export const INSIDE = 0.5; // burilishdan chiqishda o'rtadan shuncha ichkarida bo'lsa, mukofot (1: ichki yo'lak o'rtasi)
+export const EXIT_KICK = 6; // ichkaridan o'tilgan burilishdan chiqishdagi turtki
 export const EXIT_NITRO = 0.22;
 export const START_SPEED = 26; // zo'r start
 
@@ -29,7 +24,20 @@ export const NITRO_START = 1 / 3; // poyga boshidagi bak (0..1)
 export const NITRO_PICKUP = 0.1;
 export const NITRO_DRAFT_FILL = 0.06; // havo oqimida soniyasiga
 export const PERFECT_START = 0.35; // "KETDIK!" dan keyin shuncha soniya ichida GAZ bosilsa
-export const LANE_CHANGE_TIME = 0.16; // bitta qatorga o'tish vaqti
+export const LANE_CHANGE_TIME = 0.16; // tugma bilan bitta qatorga o'tish vaqti
+export const WHEEL_SPEED = 3.4; // rul to'la burilganda soniyasiga necha yo'lak
+
+// Turtish: mashinalar shu yaqinlikda tegadi (metr va yo'lak ulushi)
+export const TOUCH = { d: 10.5, lane: 0.56, push: 2.4 }; // push: itarilish, soniyasiga yo'lak
+// Tramplin
+export const RAMP = { long: 9, high: 2.6, lane: 0.55, air: 1.2, arc: 5, tilt: 0.45, flip: 9, trick: 0.34, kick: 6 }; // air: soniya; flip: aylanish, radian/soniya; tilt: rul shundan oshsa, aylanadi
+// Sirli quti
+export const SPIN_TIME = 0.7; // po'choqda sirg'alish
+export const SPIN_SPEED = 28;
+export const SHIELD_TIME = 9;
+export const MAGNET_TIME = 2.2;
+export const MAGNET_SPEED = 66;
+export const GIFTS = { peel: ['🍉', 'Po‘choq'], shield: ['🛡️', 'Qalqon'], magnet: ['🧲', 'Magnit'] };
 
 export const COUNTDOWN_MS = 3000;
 export const STATE_HZ = 15; // holat sekundiga necha marta yuboriladi

@@ -244,8 +244,25 @@ export class Room {
     if (s.d < 0 || s.d > this.#maxDistance(player, s.t) + 5) return; // imkonsiz tezlik
     player.state = {
       t: s.t, d: s.d, l: clamp(s.l, 0, 2), v: clamp(s.v, 0, MAX_SPEED), n: clamp(s.n, 0, 1), f: s.f,
+      z: clamp(Number(s.z) || 0, 0, 10), r: clamp(Number(s.r) || 0, -20, 20), h: s.h ? 1 : 0,
     };
     this.peerOf(player)?.socket?.volatile.emit('peer:state', player.state);
+  }
+
+  /** Po'choq: egasining yonida bo'lsa, raqibga uzatiladi. */
+  dropPeel(player, p) {
+    if (this.phase !== 'racing' || this.race.duel || !player.state || ![p?.id, p?.d, p?.l].every(Number.isFinite)) return;
+    if (p.d > player.state.d + 60 || p.d < player.state.d - 60) return;
+    this.race.peels ??= new Map();
+    const mine = this.race.peels.get(player.id) ?? { n: 0, at: 0 }, now = Date.now();
+    if (mine.n >= 20 || now - mine.at < 500) return;
+    this.race.peels.set(player.id, { n: mine.n + 1, at: now });
+    this.peerOf(player)?.socket?.emit('peer:peel', { id: p.id, d: p.d, l: clamp(p.l, 0, 2) });
+  }
+
+  /** Raqibning po'chog'iga tegdi: egasida ham yo'qolsin. */
+  hitPeel(player, id) {
+    if (this.phase === 'racing' && !this.race.duel && Number.isInteger(id)) this.peerOf(player)?.socket?.emit('peer:slip', id);
   }
 
   #maxDistance({ state }, t) {

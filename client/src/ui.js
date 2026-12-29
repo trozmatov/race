@@ -316,6 +316,13 @@ export function paintVibration(on) {
     on ? '<path d="M4.5 9v6M1.5 10.5v3M19.5 9v6M22.5 10.5v3"/>' : '<path d="M3 3l18 18"/>'}</svg>`;
 }
 
+export function paintTilt(on) {
+  const b = $('btn-tilt');
+  b.setAttribute('aria-label', on ? 'Qiyshaytirib burishni o‘chirish' : 'Qiyshaytirib burishni yoqish');
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="5" width="8" height="14" rx="2" transform="rotate(20 12 12)"/>${
+    on ? '<path d="M3 9a10 10 0 0 1 4-5M3 4.5V9h4.5M21 15a10 10 0 0 1-4 5M21 19.5V15h-4.5"/>' : '<path d="M3 3l18 18"/>'}</svg>`;
+}
+
 const SPEAKER = '<path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/>';
 export function paintMute(muted) {
   const b = $('btn-mute');

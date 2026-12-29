@@ -1,9 +1,9 @@
 // Poyganing 3D ko'rinishi: kamera mashina orqasida va tepasida. Qoidalar bu yerda yo'q: hammasi scene orqali keladi (render.js).
-import { TRACK_LENGTH } from '../../shared/constants.js';
+import { SPIN_TIME, TRACK_LENGTH } from '../../shared/constants.js';
 import { centerAt } from '../../shared/track.js';
 import { MOODS, QUALITY, quality, RACE } from './grafika.js';
 import { Garage, putCar } from './racecars.js';
-import { BRAKE_ZONE, GATE, HALF, hash, LANE, RaceWorld } from './raceworld.js';
+import { GATE, HALF, hash, LANE, RaceWorld } from './raceworld.js';
 import { rnd, Sparks } from './sparks.js';
 import { lensOf, rgb, SHAPE, stand, theStage, vivid } from './stage.js';
 
@@ -11,7 +11,8 @@ const HUD_H = 96, PANEL_H = 158; // tepadagi ko'rsatkichlar va pastdagi boshqaru
 const SHADE_STEP = 40, SHADE = 100; // soya xaritasi shuncha metrda bir yangilanadi, yarim o'lchami
 const FONT = '"Russo One", sans-serif';
 const WHITE = [1, 1, 1], SMOKE = [0.86, 0.88, 0.94], GREEN = rgb('#35f28a'), YELLOW = rgb('#ffe14a'), CYAN = rgb('#59c8ff'), DEEP = rgb('#2a7dff'), RED = rgb('#ff2a3a'), ORANGE = rgb('#ff9a3a');
-const BURSTS = { start: [GREEN, WHITE], pickup: [YELLOW, WHITE], clean: [CYAN, GREEN, WHITE] };
+const BURSTS = { start: [GREEN, WHITE], pickup: [YELLOW, WHITE], clean: [CYAN, GREEN, WHITE], box: [rgb('#a58bff'), YELLOW, WHITE] };
+const FLOAT = 1.7; // aylanish markazi: mashinaning yerdan balandligi
 const paints = new Map();
 const paintOf = (hex) => paints.get(hex) ?? paints.set(hex, vivid(rgb(hex))).get(hex);
 const ease = (now, to, k) => now + (to - now) * Math.min(1, k);
@@ -19,7 +20,7 @@ const xAt = (track, d) => (track ? centerAt(track, d) : 0);
 const slope = (track, d) => (track ? Math.atan((centerAt(track, d + 2) - centerAt(track, d - 2)) / 4) : 0);
 
 /** Kadrlar orasida saqlanadigan mayda harakat: g'ildirak aylanishi, egilish, sakrash */
-const motion = () => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, spin: 0, steer: 0, tint: WHITE, rim: RACE.rim, lamp: 0, d: null, side: 0 });
+const motion = () => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, spin: 0, twist: 0, lift: 0, steer: 0, tint: WHITE, rim: RACE.rim, lamp: 0, d: null, side: 0 });
 
 export class RaceView {
   constructor(renderer) {
@@ -64,6 +65,17 @@ export class RaceView {
       for (const k of type === 'smoke' ? [-1, 1] : [0]) fx.spawn(x + k * 2.2, y + 4, 0.7, 1.6, 1.4, 0.75, type === 'smoke' ? 2.4 : 1.7, SHAPE.soft, 0, SMOKE, 1.4);
       return;
     }
+    if (type === 'land') {
+      for (let i = 0; i < 12; i++) fx.spawn(x + rnd(-3, 3), y + rnd(-4, 5), 0.5, 7, 1.5, 0.7, 1.9, SHAPE.soft, 0, SMOKE, 1.4);
+      this.shake = 1;
+      return;
+    }
+    if (type.startsWith('bump')) {
+      const k = type === 'bumpLeft' ? -1 : 1;
+      for (let i = 0; i < 16; i++) fx.spawn(x + k * 2.8, y + rnd(-3, 3), 1.6, 13, 4, 0.4, 0.24, SHAPE.chip, 1, i % 2 ? ORANGE : YELLOW, 9);
+      this.shake = 0.8;
+      return;
+    }
     const colors = BURSTS[type], n = Math.round(30 * QUALITY[quality.id].particles) + 6;
     for (let i = 0; i < n; i++) fx.spawn(x + rnd(-1.5, 1.5), y - 3, 1.8, 15, 8, 0.7, i % 3 ? 0.34 : 0.7, i % 3 ? SHAPE.chip : SHAPE.star, i % 3 ? 0.3 : 0.9, colors[i % colors.length], 9);
     fx.spawn(x, y - 2, 1.5, 0, 0.5, 0.5, 6, SHAPE.ring, 0.8, colors[0]);
@@ -92,7 +104,8 @@ export class RaceView {
       yaw = slope(track, d + 14) * 0.55;
       eye.x = cx + this.glide - Math.sin(yaw) * back;
       eye.y = -(d - back);
-      eye.z = RACE.high + (me ? 0 : 5);
+      eye.z = RACE.high + (me ? mine.lift * 0.35 : 5);
+      if (this.shake > 0.02 && !calm) eye.z += Math.sin(now * 53) * 0.35 * this.shake;
       if (this.nitro > 0.05) { eye.x += Math.sin(now * 61) * 0.05 * this.nitro; eye.z += Math.sin(now * 47) * 0.05 * this.nitro; }
       if (!me) { pitch = 0.16; horizon = 0.34; }
     }
@@ -111,6 +124,7 @@ export class RaceView {
     this.#props(scene, d, now);
     if (peer) this.#car(this.theirs, peer, dt, now, 1);
     if (me) this.#car(mine, me, dt, now, 0);
+    this.#beam(me, peer, now);
     if (me?.nitro && !calm) this.#speedLines(now, cx);
     if (world.theme === 'qor' && !calm) this.#snow(now);
     if (world.theme === 'chol' && !calm) this.#dust(now);
@@ -149,6 +163,17 @@ export class RaceView {
       stand(stage.put(meshes.bolt, null, 0.4, 0, 1), x, -item.d, z, now * 2.2 + item.id, 0, 1);
       stage.particle(x, -item.d, z, x, -item.d, z, 5.2, 0, SHAPE.soft, 1, 0.5, 0.42, 0.1, 0.4);
     }
+    const seen = (at) => at > d - 25 && at < d + 230;
+    for (const b of track.boxes ?? []) {
+      if (!seen(b.d) || taken?.has(b.id)) continue;
+      const x = centerAt(track, b.d) + (b.lane - 1) * LANE, z = 3.6 + Math.sin(now * 2.6 + b.d + b.lane) * 0.3;
+      stand(stage.put(meshes.mystery, null, 0.4, 0, 1), x, -b.d, z, now * 1.5 + b.lane, 0, 1);
+      stage.particle(x, -b.d, z, x, -b.d, z, 5, 0, SHAPE.soft, 1, 0.3, 0.2, 0.7, 0.45);
+    }
+    for (const t of track.ramps ?? []) if (seen(t.d)) stand(stage.put(meshes.ramp, null, 0.3, 0, 1), centerAt(track, t.d) + (t.lane - 1) * LANE, -t.d, 0, slope(track, t.d), 0, 1);
+    for (const list of [scene.peels, scene.laid]) for (const p of list ?? []) {
+      if (seen(p.d)) stand(stage.put(meshes.peel, null, 0.5, 0, 1), centerAt(track, p.d) + (p.l - 1) * LANE, -p.d, 0.05, p.d, 0, 1);
+    }
     for (const t of track.turns) {
       if (t.to < d - 25 || t.from > d + 200) continue;
       for (let q = t.from; q < t.to; q += 9) if (q > d - 22 && q < d + 200) {
@@ -161,15 +186,19 @@ export class RaceView {
     const { track } = this, d = car.d, x = xAt(track, d) + (car.lanePos - 1) * LANE;
     if (m.d === null || Math.abs(d - m.d) > 40) Object.assign(m, { d, side: car.lanePos, pitch: 0, roll: 0 });
     const v = dt > 0 ? (d - m.d) / dt : 0, turn = Math.max(-1, Math.min(1, (car.tilt || 0) * 2.6));
+    const rise = d - m.d > 0.02 ? Math.atan(((car.z ?? 0) - m.lift) / (d - m.d)) : 0, r = car.roll ?? 0;
+    m.lift = car.z ?? 0;
+    m.twist = car.slip ? m.twist + dt * Math.PI * 2 / SPIN_TIME : 0;
     m.spin = (m.spin + d - m.d) % 1000;
     m.d = d;
-    m.x = x;
+    m.x = x - Math.sin(r) * FLOAT;
     m.y = -d;
-    m.yaw = slope(track, d) + (car.tilt || 0);
+    m.yaw = slope(track, d) + (car.tilt || 0) + m.twist;
     m.steer = ease(m.steer, turn * 0.45, dt * 12);
-    m.roll = ease(m.roll, -turn * 0.075, dt * 9);
-    m.pitch = ease(m.pitch, car.brake && v > 5 ? -0.035 : car.nitro ? 0.045 : 0, dt * 8);
-    m.z = this.r.effects.calm ? 0 : Math.max(0, Math.sin(d * 0.9) * 0.02 * Math.min(1, v / 20));
+    m.sway = ease(m.sway ?? 0, -turn * 0.075, dt * 9);
+    m.roll = m.sway + r;
+    m.pitch = ease(m.pitch, m.lift ? Math.max(-0.3, Math.min(0.32, rise)) : car.nitro ? 0.045 : 0, dt * 8);
+    m.z = m.lift ? m.lift + (1 - Math.cos(r)) * FLOAT : this.r.effects.calm ? 0 : Math.max(0, Math.sin(d * 0.9) * 0.02 * Math.min(1, v / 20));
     m.tint = paintOf(car.color);
   }
 
@@ -180,13 +209,17 @@ export class RaceView {
     const model = car.model ?? 'sport', M = putCar(stage, garage, model, m), { tail, pipe } = garage.get(model);
     const at = (x, y, z) => [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]];
     // tagidagi yumshoq qoramtir: g'ildirak yerga tegib turadi
-    const a = at(0, -5.6, 0), b = at(0, 5.6, 0);
-    stage.particle(a[0], a[1], 0.12, b[0], b[1], 0.12, 3.5, 0, SHAPE.soft, 0, 0.02, 0.02, 0.05, 0.55);
+    const gx = m.x + Math.sin(car.roll ?? 0) * FLOAT;
+    stage.particle(gx, m.y + 5.6, 0.12, gx, m.y - 5.6, 0.12, 3.5, 0, SHAPE.soft, 0, 0.02, 0.02, 0.05, 0.55 / (1 + m.lift * 0.12));
+    if (car.shield) {
+      const z = m.lift + 1.9, k = 5.6 + Math.sin(now * 5) * 0.15;
+      stage.particle(gx, m.y, z, gx, m.y, z, k, 0, SHAPE.ring, 0.5, 0.3, 0.75, 1, 0.55);
+      stage.particle(gx, m.y, z, gx, m.y, z, k, 0, SHAPE.soft, 0.8, 0.12, 0.4, 0.6, 0.5);
+    }
     const far = Math.min(1, Math.abs(m.y - eye.y) / 60);
     for (const k of [-1, 1]) { // orqa chiroqlar
-      const p = at(k * tail[0], tail[1], tail[2]), glow = car.brake ? 1 : headlights ? 0.35 : 0.12;
-      stage.particle(...p, ...p, car.brake ? 1.9 : 1.2 + far * 0.8, 0, SHAPE.soft, 1, RED[0] * glow, RED[1] * glow, RED[2] * glow, 0.9);
-      if (car.brake) stage.particle(...p, ...p, 0.8, 0, SHAPE.soft, 1, 1, 0.75, 0.7, 0.9);
+      const p = at(k * tail[0], tail[1], tail[2]), glow = headlights ? 0.35 : 0.12;
+      stage.particle(...p, ...p, 1.2 + far * 0.8, 0, SHAPE.soft, 1, RED[0] * glow, RED[1] * glow, RED[2] * glow, 0.9);
       if (!car.nitro) continue;
       const q = at(k * pipe[0], pipe[1], pipe[2]), len = 4.6 + Math.random() * 2.6, e = at(k * pipe[0] * 1.1, pipe[1] - len, pipe[2] - 0.1), s = at(k * pipe[0], pipe[1] - len * 0.5, pipe[2]);
       stage.particle(...e, ...q, 1.05, 0, SHAPE.streak, 0.45, ...DEEP, 1);
@@ -199,6 +232,18 @@ export class RaceView {
     if (car.draft) for (const k of [-1, 1]) for (let i = 0; i < 3; i++) { // havo oqimi
       const t = (now * 2.4 + i / 3) % 1, p = at(k * (3.1 + i * 0.35), 7 - t * 15, 1 + i * 0.9), e = at(k * (3.1 + i * 0.35), 11 - t * 15, 1 + i * 0.9);
       stage.particle(...p, ...e, 0.12, 0, SHAPE.streak, 0.7, ...GREEN, 0.8 * Math.sin(t * Math.PI));
+    }
+  }
+
+  /** Magnit: raqibga cho'zilgan nur */
+  #beam(me, peer, now) {
+    const from = me?.magnet ? this.mine : peer?.magnet ? this.theirs : null;
+    if (!from) return;
+    const to = from === this.mine ? this.theirs : this.mine, far = Math.min(1, 70 / Math.max(1, Math.abs(to.y - from.y)));
+    for (let i = 0; i < 14; i++) {
+      const at = (t) => [from.x + (to.x - from.x) * t * far + Math.sin(t * 20 + now * 14) * 0.7, from.y + (to.y - from.y) * t * far, 2 + Math.sin(t * 3.1) * 1.2];
+      const t = (i + (now * 3) % 1) / 14, color = i % 2 ? RED : CYAN;
+      this.stage.particle(...at(t), ...at(t + 0.05), 0.45, 0, SHAPE.streak, 0.8, ...color, 0.9);
     }
   }
 
@@ -251,7 +296,6 @@ export class RaceView {
       banner('START', 8);
       if (track) {
         banner('MARRA', TRACK_LENGTH);
-        for (const t of track.turns) banner('TORMOZ', t.from - BRAKE_ZONE + 4);
       }
     }
     if (peer) this.#label(g, peer, this.theirs, w, h, scene.close);

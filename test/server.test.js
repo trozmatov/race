@@ -360,8 +360,26 @@ test('reaksiya raqibga boradi, tez-tez va noto‘g‘risi o‘tmaydi', async (t)
   assert.deepEqual(got, [2]);
 });
 
+test('po‘choq raqibga boradi, uzoqdagi va juda tez-tez kelgani o‘tmaydi', async (t) => {
+  const env = await setup(t);
+  const { a, b } = await pair(env);
+  const got = [], back = [];
+  b.on('peer:peel', (p) => got.push(p));
+  a.on('peer:slip', (id) => back.push(id));
+  await begin(a, b);
+  rewind(env.srv, [...env.srv.rooms.keys()][0], 70);
+  a.emit('state', { t: 1, d: 30, l: 1, v: 40, n: 0.5, f: 0, z: 3, r: 99, h: 1 });
+  for (const p of [null, { id: 1, d: 900, l: 1 }, { id: 2, d: 21, l: 7 }, { id: 3, d: 21, l: 1 }]) a.emit('race:peel', p);
+  b.emit('race:slip', 'x');
+  b.emit('race:slip', 2);
+  await sleep(60);
+  assert.deepEqual([got, back], [[{ id: 2, d: 21, l: 2 }], [2]]);
+  const { z, r, h } = [...env.srv.rooms.values()][0].players[0].state;
+  assert.deepEqual([z, r, h], [3, 20, 1]);
+});
+
 test('unvonlar: ikki xil, statistikaga mos, buzuq ma’lumotga chidamli', () => {
-  const base = { start: null, clean: 6, skids: 2, braked: 4, turns: 9, shots: 8, tank: 0.2, pickups: 8, draft: 1, lead: 0.5, reacts: 0 };
+  const base = { start: null, clean: 6, turns: 9, shots: 8, tank: 0.2, pickups: 8, draft: 1, lead: 0.5, reacts: 0 };
   const names = (x, y) => pickTitles([{ stats: x && { ...base, ...x }, won: true }, { stats: y && { ...base, ...y }, won: false }]).map((v) => v.name);
   assert.deepEqual(names({ lead: 0.1 }, { lead: 0.9 }), ['Oxirgi soniya qahramoni', 'Erta quvongan']);
   assert.deepEqual(names({ clean: 9 }, null), ['Burilish ustasi', 'Yo‘lda qolib ketgan']);

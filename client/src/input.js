@@ -2,18 +2,18 @@ const $ = (id) => document.getElementById(id);
 
 /**
  * Boshqaruv: pastki paneldagi tugmalar, yo'lning chap/o'ng yarmi yoki klaviatura
- * (← → yo'lak; ↑ gaz, ↓ tormoz: ushlab turiladi; probel: nitro). Tozalash funksiyasini qaytaradi.
+ * (← → yo'lak; ↑ gaz: ushlab turiladi; probel: nitro; E yoki Enter: qutidagi narsa). Tozalash funksiyasini qaytaradi.
  * Reaksiyalar: chapdagi tugmalar yoki 1-4 raqamlari.
- * onSteer(-1 | 1); onGas va onBrake(true) bosilganda, (false) qo'yib yuborilganda chaqiriladi.
+ * onSteer va onTap (yo'lga bosish): -1 | 1; onGas(true) bosilganda, (false) qo'yib yuborilganda chaqiriladi.
  */
-export function listenControls(surface, { onSteer, onGas, onBrake, onNitro, onReact }) {
+export function listenControls(surface, { onSteer, onTap, onGas, onNitro, onItem, onReact }) {
   const abort = new AbortController();
   const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: abort.signal, passive: false });
 
   listen(surface, 'pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
-    onSteer(e.clientX < window.innerWidth / 2 ? -1 : 1);
+    onTap(e.clientX < window.innerWidth / 2 ? -1 : 1);
   });
 
   const hold = (el, press, release) => {
@@ -33,26 +33,24 @@ export function listenControls(surface, { onSteer, onGas, onBrake, onNitro, onRe
   hold($('pad-left'), () => onSteer(-1));
   hold($('pad-right'), () => onSteer(1));
   hold($('pad-gas'), () => onGas(true), () => onGas(false));
-  hold($('pad-brake'), () => onBrake(true), () => onBrake(false));
   hold($('pad-nitro'), onNitro);
+  hold($('pad-item'), onItem);
   $('reactions').querySelectorAll('button').forEach((b, i) => hold(b, () => onReact(i)));
 
   const STEER = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
-  const PEDALS = { ArrowUp: onGas, KeyW: onGas, ArrowDown: onBrake, KeyS: onBrake };
+  const PEDALS = { ArrowUp: onGas, KeyW: onGas };
   listen(window, 'keydown', (e) => {
     if (/^Digit[1-4]$/.test(e.code) && !e.repeat) onReact(Number(e.code[5]) - 1);
-    if (!STEER[e.code] && !PEDALS[e.code] && e.code !== 'Space') return;
+    if (!STEER[e.code] && !PEDALS[e.code] && !['Space', 'KeyE', 'Enter'].includes(e.code)) return;
     e.preventDefault();
     if (e.repeat) return;
     if (STEER[e.code]) onSteer(STEER[e.code]);
     else if (PEDALS[e.code]) PEDALS[e.code](true);
+    else if (e.code !== 'Space') onItem();
     else onNitro();
   });
   listen(window, 'keyup', (e) => PEDALS[e.code]?.(false));
-  listen(window, 'blur', () => {
-    onGas(false);
-    onBrake(false);
-  });
+  listen(window, 'blur', () => onGas(false));
   return () => abort.abort();
 }
 

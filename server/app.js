@@ -130,6 +130,8 @@ export function createApp({ timing } = {}) {
     on('forfeit', (data) => { if (active()) room.act(player, data); });
     on('ring', (data) => { if (active()) room.giveRing(player, data); });
     on('state', (s) => { if (active()) room.updateState(player, s); });
+    on('race:peel', (p) => { if (active()) room.dropPeel(player, p); });
+    on('race:slip', (id) => { if (active()) room.hitPeel(player, id); });
     on('react', (index) => { if (active()) room.react(player, index); });
     on('finish', (data) => { // { ms, stats }
       if (active()) room.finish(player, data);

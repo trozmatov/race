@@ -305,7 +305,7 @@ export function putCar(stage, garage, model, o) {
       const c = Math.cos(o.spin / R), s = Math.sin(o.spin / R), a = i ? 0 : o.steer, ca = Math.cos(a), sa = Math.sin(a);
       // Rz(-a) * Rx(-spin), radius R
       L[0] = ca * R; L[1] = -sa * R; L[2] = 0; L[4] = sa * c * R; L[5] = ca * c * R; L[6] = -s * R; L[8] = sa * s * R; L[9] = ca * s * R; L[10] = c * R;
-      L[12] = k * wx; L[13] = wy; L[14] = R - o.z * 0.6;
+      L[12] = k * wx; L[13] = wy; L[14] = R - Math.min(0.04, o.z) * 0.6;
       mul(stage.put(garage.wheel, null, o.rim, 0.25, 1, o.lamp), M, L);
     }
   });

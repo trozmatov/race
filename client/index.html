@@ -108,10 +108,12 @@
         <li>Kim avval <b>3 marta yutsa, kubok</b> uniki. Kubokni yutqazganga og‘ir shart!</li>
       </ul>
       <ul class="tips" data-game="poyga">
-        <li><b>GAZ</b>ni bosib turing: mashina tezlashadi. ◀ ▶ yo‘lakni almashtiradi.</li>
-        <li>Burilish oldidagi <b>qizil chiziqlar</b>da <b>TORMOZ</b> bosing. Tez kirsangiz, sirpanib ketasiz!</li>
-        <li>Toza burilish tezlik va <b>NITRO</b> beradi. Uni to‘g‘ri yo‘lda yoqing.</li>
-        <li>Raqib <b>orqasidan</b> yuring: tezlashasiz, nitro to‘ladi.</li>
+        <li><b>GAZ</b>ni bosib turing: mashina tezlashadi. Telefonni <b>rul kabi qiyshaytiring</b>: mashina shu tomonga buriladi. Kompyuterda ← →.</li>
+        <li>Tormoz yo‘q! Burilishda <b>ichki tomondan</b> (yashil strelkalar) yuring: tezroq.</li>
+        <li>Ichkaridan chiqqanga <b>turtki</b> va <b>NITRO</b>. Yo‘ldagi ⚡ ham nitro beradi.</li>
+        <li>Raqib <b>orqasidan</b> yuring: tezlashasiz, nitro to‘ladi. Yonidan bursangiz, uni <b>turtib</b> chetga surasiz.</li>
+        <li><b>Sirli quti</b>dan 🍉 po‘choq, 🛡️ qalqon yoki 🧲 magnit chiqadi, chap burchakdagi tugma bilan ishlatasiz.</li>
+        <li><b>Tramplin</b>da uchgan zahoti buring: mashina to‘la aylanib qo‘nsa, <b>nitro</b>. Kech bursangiz, sekinlashadi.</li>
         <li>«KETDIK!» chiqqan zahoti GAZ bossangiz, <b>zo‘r start</b>.</li>
         <li>Kim avval <b>3 marta yutsa, kubok</b> uniki. Kubokni yutqazganga og‘ir shart!</li>
       </ul>
@@ -137,8 +139,9 @@
       </div>
       <button class="pad-btn" id="pad-left" aria-label="Chapga"><svg viewBox="0 0 24 24"><path d="M16 4L7 12l9 8z"/></svg></button>
       <button class="pad-btn" id="pad-right" aria-label="O‘ngga"><svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z"/></svg></button>
+      <div class="wheel" id="pad-wheel" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/><path d="M5 22c8-4 30-4 38 0M24 24v19"/><circle class="hub" cx="24" cy="24" r="5"/></svg></div>
       <button class="nitro" id="pad-nitro" aria-label="Nitro zarbasi"><span>NITRO</span><i></i><i></i><i></i></button>
-      <button class="brake" id="pad-brake" aria-label="Tormoz: ushlab turing">TORMOZ</button>
+      <button class="gift" id="pad-item" data-item="" aria-label="Qutidagi narsani ishlatish" hidden><b></b><span></span></button>
       <button class="gas" id="pad-gas" aria-label="Gaz: ushlab turing">GAZ</button>
     </div>
   </div>
@@ -232,6 +235,7 @@
   </dialog>
 
   <button class="icon vibro" id="btn-vibro" hidden></button>
+  <button class="icon tilt" id="btn-tilt" hidden></button>
   <button class="icon mute" id="btn-mute" aria-label="Ovozni o‘chirish"></button>
   <script type="module" src="/src/main.js"></script>
 </body>
