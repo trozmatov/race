@@ -1,13 +1,12 @@
 // Kamon o'yinining ko'rinishi: "Oltin soat" manzarasi, raqib kamonchi, o'z kamonimiz va ekran ustidagi belgilar.
-// Ranglar va sozlamalar: archerstyle.js. Qoidalar bu yerda yo'q: hammasi game (ArcherGame) dan o'qiladi.
+// Ranglar va sozlamalar: grafika.js. Qoidalar bu yerda yo'q: hammasi game (ArcherGame) dan o'qiladi.
 import { arrowAt, DIST, EYE, GRAVITY, WIND_MAX } from '../../shared/archery.js';
 import { ArcherFx } from './archerfx.js';
-import { along, archerStage, Geo, rgb, SHAPE, stand } from './archergl.js';
+import { along, theStage, Geo, lensOf, rgb, SHAPE, stand } from './stage.js';
 import { ARROW, Bow, buildParts, drawMan, drawOwn } from './archerman.js';
-import { FX, LIGHT, PALETTE, QUALITY, quality } from './archerstyle.js';
-import { MAT } from './archertex.js';
+import { FX, LIGHT, MOODS, PALETTE, QUALITY, quality } from './grafika.js';
+import { MAT } from './textures.js';
 import { buildWorld, groundAt, POLES } from './archerworld.js';
-import { lensOf } from './gl3d.js';
 
 const ZOOM = [1.4, 2.2]; // yashiringanda .. nishonga olganda
 const CROSS = 0.43; // nishon ekranning qayerida
@@ -18,11 +17,12 @@ const GOLD = rgb(PALETTE.gold), CREAM = rgb(PALETTE.cream);
 /** Bir marta quriladigan narsalar: hamma o'yinlarga umumiy */
 let kit = null;
 function getKit() {
-  const stage = archerStage();
+  const stage = theStage();
   if (!stage.gl) return { stage };
+  stage.need(LAYERS);
   const level = quality.id, q = QUALITY[level];
   if (!kit) kit = { stage, parts: buildParts(stage), own: new Bow(stage), theirs: new Bow(stage), flags: stage.mesh(new Geo(400), true), world: [] };
-  if (kit.level !== level) {
+  if (kit.level !== level || stage.level !== q) {
     if (kit.plants !== q.plants) {
       for (const m of kit.world) stage.free(m);
       const { solid, plants } = buildWorld(q.plants);
@@ -34,6 +34,12 @@ function getKit() {
     kit.level = level;
   }
   return kit;
+}
+
+const LAYERS = ['plain', 'stone', 'cobble', 'wood', 'leather', 'cloth', 'roof', 'grass', 'needles', 'bark', 'leaves', 'tuft', 'feather', 'water'].map((n) => MAT[n]);
+/** side: quyosh ikkala o'yinchining ham yon-orqasida turadi */
+function sunset(stage, side) {
+  stage.light(MOODS.kamon, [0, 0, -6, 66, 78, 120], [0, side ? 32 : -32, 9, 27, 17, 40], side);
 }
 
 /** Xonada Kamon tanlanganda oldindan tayyorlaydi: o'yin boshida qotib qolmasin */
@@ -90,9 +96,8 @@ export class ArcherView {
     this.hand = { tint: this.tintMe, power: 0, ring: game.me.ring, loaded: false, low: 1, kick: 0, sway: 0 };
     this.foeMat = new Float32Array(16);
     this.eyeMat = new Float32Array(16);
-    this.slow = { time: 0, frames: 0 };
     this.write = (...a) => this.#text(this.r.g, ...a);
-    if (this.ok) this.kit.stage.setSun(game.side);
+    if (this.ok) sunset(this.kit.stage, game.side);
   }
 
   get ok() {
@@ -146,24 +151,13 @@ export class ArcherView {
 
   // --- Har kadr ---
 
-  #measure(dt) { // Avto sifat: 2 soniyalik o'rtacha FPS
-    const s = this.slow;
-    if (dt >= 0.05) return; // sahifa to'xtab turgan bo'lishi mumkin
-    s.time += dt;
-    s.frames++;
-    if (s.time < 2) return;
-    this.fps = s.frames / s.time;
-    quality.measure(this.fps);
-    s.time = s.frames = 0;
-  }
-
   draw(dt, t) {
     const { r, game } = this, { g, w, h } = r;
     if (!this.ok) {
       g.fillStyle = PALETTE.night;
       return g.fillRect(0, 0, w, h);
     }
-    this.#measure(dt);
+    quality.tick(dt);
     if (this.kit.level !== quality.id) this.kit = getKit();
     const { stage, own, world } = this.kit, { side, mine, foe } = game, { calm } = r.effects;
     const time = Math.max(0, t), up = mine.stand(time), power = mine.up ? game.power : 0, now = performance.now() / 1000;
@@ -435,7 +429,7 @@ export class ArcherBackdrop {
     g.fillRect(0, 0, w, h);
     if (stage.gl) {
       const t = r.effects.calm ? 0 : now;
-      if (!stage.sun) stage.setSun(0);
+      if (stage.mood !== MOODS.kamon) sunset(stage, 0);
       const side = stage.sun[1] < 0 ? 1 : 0;
       this.eye.x = Math.sin(t * 0.09) * 9;
       this.eye.y = side ? -24 : 24;

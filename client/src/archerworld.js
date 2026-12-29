@@ -1,9 +1,9 @@
 // Kamon o'yinining muhiti: ikki minora, daryo, tepaliklar, o'rmon, o't va pechak. Bir marta quriladi.
 // Devor o'lchamlari shared/archery.js dagi SILL, MERLON, SLOT dan olinadi: o'q nimaga tegsa, ko'z ham shuni ko'radi.
 import { DIST, MERLON, SILL, SLOT, SLOTS } from '../../shared/archery.js';
-import { Geo, rgb } from './archergl.js';
-import { PALETTE } from './archerstyle.js';
-import { MAT } from './archertex.js';
+import { Geo, rgb } from './stage.js';
+import { PALETTE } from './grafika.js';
+import { MAT } from './textures.js';
 
 export const HALF = 26, BACK = 16, GROUND = -46;
 export const POLES = [-HALF - 2, HALF + 2]; // minorachalar (va bayroqlar) x i

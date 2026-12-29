@@ -3,12 +3,14 @@ import { centerAt } from '../../shared/track.js';
 import { drawItem, drawSnow, STYLES } from './scenery.js';
 import { CAR_PAD, carSprite, nitroSprite } from './draw.js';
 import { Effects } from './effects.js';
+import { RaceView } from './raceview.js';
 
 const VIEW_METERS = 85; // ekran balandligiga sig'adigan masofa
 const BRAKE_ZONE = 42; // metr
 const LANE_METERS = 9.4;
 const CAR_METERS = 9.6;
-export const CAR_Y = 0.64; // mashina ekranning qayerida turadi
+const SPARKS = { start: ['#35f28a', '#ffffff'], pickup: ['#ffe14a', '#ffffff'], clean: ['#22b8ff', '#35f28a', '#ffffff'] };
+const CAR_Y = 0.64; // mashina ekranning qayerida turadi
 const PANEL_H = 158; // pastdagi boshqaruv paneli
 const HUD_H = 96; // tepadagi ko'rsatkichlar balandligi
 
@@ -22,6 +24,8 @@ export class Renderer {
     this.canvas = canvas;
     this.g = canvas.getContext('2d', { alpha: false });
     this.effects = new Effects();
+    this.view = null; // 3D ko'rinish; WebGL2 bo'lmasa, pastdagi 2D yo'l chiziladi
+    this.born = performance.now();
     this.zoom = 0;
     this.resize = this.resize.bind(this);
     window.addEventListener('resize', this.resize);
@@ -68,6 +72,18 @@ export class Renderer {
   draw(scene) {
     const { g, w, h, effects } = this;
     const { dt, now } = scene;
+    if (!scene.me && performance.now() - this.born < 350) { // avval menyu ochilsin
+      g.fillStyle = '#0d1230';
+      return g.fillRect(0, 0, w, h);
+    }
+    if (this.view === null) {
+      const view = new RaceView(this);
+      this.view = view.ok ? view : false;
+    }
+    if (this.view) {
+      this.view.draw(scene);
+      return effects.draw(g, dt);
+    }
     this.camera = scene.d;
     this.track = scene.track;
     this.style = STYLES[scene.theme] ?? STYLES.shahar;
@@ -110,6 +126,15 @@ export class Renderer {
       g.fillStyle = `rgba(255,255,255,${scene.flash})`;
       g.fillRect(0, 0, w, h);
     }
+  }
+
+  /** O'z mashinamiz atrofidagi effekt: start | pickup | clean | smoke | burn */
+  spark(type) {
+    if (this.view) return this.view.spark(type);
+    const { effects, carLen } = this, x = this.w / 2, y = this.h * CAR_Y;
+    if (SPARKS[type]) effects.burst(x, y - carLen * 0.4, SPARKS[type], 16);
+    else if (type === 'burn') effects.puff(x, y + carLen * 0.7);
+    else for (const side of [-1, 1]) effects.puff(x + side * carLen * 0.2, y + carLen * 0.4);
   }
 
   #roadside() {

@@ -5,7 +5,7 @@ import { COUNTDOWN_MS, PHOTO_FINISH_MS, THEMES } from '../../shared/constants.js
 import { duelTitles, pickTitles } from '../../shared/titles.js';
 import { isMuted, sound, toggleMute, unlockAudio } from './audio.js';
 import { ArcherGame } from './archergame.js';
-import { paintVars, QUALITY, quality } from './archerstyle.js';
+import { paintVars, QUALITY, quality } from './grafika.js';
 import { ArcherBackdrop, warmUp } from './archerview.js';
 import { DuelGame } from './duelgame.js';
 import { freezeForfeit, initForfeit } from './forfeit.js';

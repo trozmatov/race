@@ -1,8 +1,8 @@
 // Kamonchi va uning anjomi: gavda, qo'llar, egiladigan kamon, o'q. Mahalliy o'lchamlar: [yon, oldinga, balandlik].
 // Gavda va bosh zone() dagi chegaralarga mos: bosh 12.7..16.4 (eni ±1.65), gavda 12.7 gacha (eni ±2.7).
-import { along, Geo, mat4, mul, rgb } from './archergl.js';
-import { PALETTE } from './archerstyle.js';
-import { MAT } from './archertex.js';
+import { along, Geo, mat4, mul, rgb } from './stage.js';
+import { PALETTE } from './grafika.js';
+import { MAT } from './textures.js';
 
 const C = Object.fromEntries(Object.entries(PALETTE).map(([k, v]) => [k, rgb(v)]));
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);

@@ -8,7 +8,6 @@ import { setEngine, sound, stopEngine } from './audio.js';
 import { buzz } from './haptics.js';
 import { listenControls } from './input.js';
 import { PeerMotion } from './peer.js';
-import { CAR_Y } from './render.js';
 import { STYLES } from './scenery.js';
 
 /**
@@ -87,7 +86,7 @@ export class Race {
     this.start = 'perfect';
     this.car.launch();
     this.hud.toast('Zo‘r start!');
-    this.#burst(['#35f28a', '#ffffff']);
+    this.renderer.spark('start');
     sound.nitro();
   }
 
@@ -137,11 +136,6 @@ export class Race {
     } else sound.empty();
   }
 
-  #burst(colors) {
-    const r = this.renderer;
-    r.effects.burst(r.laneX(this.car.lanePos), r.h * CAR_Y - r.carLen * 0.4, colors, 16);
-  }
-
   #tick() {
     if (!this.alive || this.time < 0) return;
     this.#advance();
@@ -182,7 +176,7 @@ export class Race {
       r.effects.confetti(r.w, r.h);
       this.onFinish?.(Math.round(this.car.finishTime * 1000), this.stats());
     } else if (live && type === 'pickup') {
-      this.#burst(['#ffe14a', '#ffffff']);
+      r.spark('pickup');
       sound.pickup();
     } else if (live) this.#corner(type);
   }
@@ -190,7 +184,7 @@ export class Race {
   /** Burilish natijasi: 'clean' | 'skid'. */
   #corner(type) {
     const clean = type === 'clean';
-    if (clean) this.#burst(['#22b8ff', '#35f28a', '#ffffff']);
+    if (clean) this.renderer.spark('clean');
     sound[type]();
     buzz(type);
     this.hud.flash(clean ? 'TOZA BURILISH!' : 'Kech tormozladingiz!', clean);
@@ -220,18 +214,17 @@ export class Race {
 
     const now = performance.now() / 1000;
     if ((car.skid || (car.brake && car.v > 25)) && car.finishTime === null && !renderer.effects.calm) {
-      for (const side of [-1, 1]) {
-        renderer.effects.puff(renderer.laneX(car.lanePos) + side * renderer.carLen * 0.2, renderer.h * CAR_Y + renderer.carLen * 0.4);
+      if ((this.smoke = (this.smoke ?? 0) + dt) > 0.03) {
+        this.smoke = 0;
+        renderer.spark('smoke');
       }
     }
-    if (car.burning && Math.random() < 0.5) {
-      renderer.effects.puff(renderer.laneX(car.lanePos), renderer.h * CAR_Y + renderer.carLen * 0.7);
-    }
+    if (car.burning && Math.random() < dt * 20) renderer.spark('burn');
     const peer = this.#peerView(Math.max(0, t));
     // Bir yo'lakda yonma-yon kelganda ikkalasi ham ko'rinsin: faqat rasm biroz suriladi.
     const near = Math.max(0, 1 - Math.abs(peer.d - car.d) / 14);
     const same = Math.max(0, 1 - Math.abs(peer.lanePos - car.lanePos) / 0.7);
-    const apart = 0.24 * Math.min(1, near * 1.6) * same;
+    const apart = 0.3 * Math.min(1, near * 1.6) * same;
     renderer.draw({
       d: car.d, now, dt, track: this.track, theme: this.theme, taken: car.taken, peer: { ...peer, lanePos: peer.lanePos + apart },
       me: {

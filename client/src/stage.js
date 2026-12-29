@@ -1,8 +1,11 @@
-// Kamon o'yinining chizuvchisi (WebGL2, kutubxonasiz): quyosh va osmon yorug'ligi, soya xaritalari, tuman, tone mapping, zarralar.
+// Uchala o'yinning 3D chizuvchisi (WebGL2, kutubxonasiz): quyosh va osmon yorug'ligi, soya xaritalari, tuman, tone mapping, zarralar.
+// Yorug'lik va osmon ranglari "kayfiyat" (mood) bilan beriladi: grafika.js dagi MOODS.
 // Shakllar bir marta quriladi (Geo -> Mesh), har kadrda faqat matritsalari o'zgaradi.
-import { LIGHT, PALETTE } from './archerstyle.js';
-import { CUT, makeTextures, MAT } from './archertex.js';
-import { lensOf } from './gl3d.js';
+import { MOODS } from './grafika.js';
+import { CUT, LAYERS, MAT, noiseMap, paintLayer, SIZE } from './textures.js';
+
+/** Linza kuchi: balandlik bo'yicha. */
+export const lensOf = (w, h) => Math.min(1.34 * w / h, 1.3);
 
 const NEAR = 0.5, FAR = 900;
 const FLOATS = 14; // p3 n3 uv2 rang3 bo'yalishi1 material1 tebranish1 (manfiy: o'zi yonadi)
@@ -10,15 +13,23 @@ const FX_FLOATS = 14; // a3 b3 o'lcham burilish shakl nur rang4
 export const FX_MAX = 420;
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-const vec = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(',')})`;
-const color = (name) => vec(rgb(PALETTE[name]));
 
 // Ufq tumani: quyosh tomonda iliq, qolganida sovuq. Osmon ham, narsalar ham shu rangga singadi
+const TONES = ['haze', 'peach', 'gold', 'cream', 'night'];
 const HAZE = `
+uniform vec3 tone[5];
+#define HAZE_C tone[0]
+#define PEACH tone[1]
+#define GOLD tone[2]
+#define CREAM tone[3]
+#define NIGHT tone[4]
 vec3 haze(vec2 d, vec2 sun) {
   float k = dot(normalize(d), normalize(sun)) * .5 + .5;
-  return mix(mix(${color('haze')}, ${color('peach')}, .55), mix(${color('peach')}, ${color('gold')}, .6), k * k);
+  return mix(mix(HAZE_C, PEACH, .55), mix(PEACH, GOLD, .6), k * k);
 }`;
+
+const CUT_FN = `
+#define CUT(m) ((m) > ${CUT - 0.5} && (m) < ${MAT.water - 0.5} || (m) > ${MAT.splat - 0.5})`;
 
 const VERT = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; layout(location=3) in vec4 c; layout(location=4) in vec2 m;
@@ -39,10 +50,12 @@ const FRAG = (q) => `#version 300 es
 precision highp float; precision highp sampler2DArray; precision highp sampler2DShadow;
 in vec3 vP, vN; in vec2 vUv; in vec4 vC; in vec2 vM;
 uniform sampler2DArray tex, bumps; uniform sampler2D noise;
-uniform vec3 eye, sun, tint, look; uniform float time, rim, gloss, lit;
+uniform vec3 eye, sun, tint, sunC, skyC, groundC; uniform vec4 air; uniform float time, rim, gloss, lit, lamp;
+uniform vec4 beam[2]; uniform vec4 beamC;
 ${q.shadow ? 'uniform sampler2DShadow far, near; uniform mat4 farAt, nearAt;' : ''}
 out vec4 o;
 ${HAZE}
+${CUT_FN}
 ${q.shadow ? `
 float sample1(sampler2DShadow map, mat4 at, vec3 p, float bias) {
   vec4 s = at * vec4(p, 1.);
@@ -57,12 +70,13 @@ float sample1(sampler2DShadow map, mat4 at, vec3 p, float bias) {
 void main() {
   float mat = floor(vM.x + .5);
   vec4 t = texture(tex, vec3(vUv, mat));
-  if (mat >= ${CUT}. && mat < ${MAT.water}. && t.a < .42) discard;
+  bool cut = CUT(mat);
+  if (cut && t.a < .42) discard;
   vec3 N = normalize(vN), V = eye - vP;
   float dist = length(V);
   V /= dist;
   ${q.relief ? `
-  if (mat < ${CUT}. && mat > 0. && dist < 130.) {
+  if (!cut && mat != ${MAT.water}. && mat > 0. && dist < 130.) {
     vec3 dp1 = dFdx(vP), dp2 = dFdy(vP); vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
     vec3 q1 = cross(dp2, N), q2 = cross(N, dp1);
     vec3 T = q1 * du1.x + q2 * du2.x, B = q1 * du1.y + q2 * du2.y;
@@ -72,7 +86,7 @@ void main() {
   }` : ''}
   vec3 base = mix(vC.rgb, vC.rgb * tint, vC.a);
   base = base * base * t.rgb * t.rgb * 1.35;
-  if (dist < 16. && lit < .5) { // yaqindan qaralganda rasm xira bo'lmasin: mayda donadorlik
+  if (dist < 16. && lit < .5 && air.w > .5) { // yaqindan qaralganda rasm xira bo'lmasin: mayda donadorlik
     float grain = texture(noise, vUv * 5.3).y * .6 + texture(noise, vUv * 13.7).y * .4;
     base *= mix(1., .45 + grain * 1.1, 1. - smoothstep(6., 16., dist));
   }
@@ -82,21 +96,30 @@ void main() {
     vec3 at = vP + normalize(vN) * .22;
     shade = min(sample1(far, farAt, at, .0006), sample1(near, nearAt, at, .0012));
   }` : ''}
-  float soft = mat >= ${MAT.leaves}. ? .45 : .08; // barg orqali nur o'tadi
-  vec3 light = ${vec(LIGHT.sun)} * max((ndl + soft) / (1. + soft), 0.) * shade
-    + mix(${vec(LIGHT.ground)}, ${vec(LIGHT.sky)}, N.z * .5 + .5);
+  float soft = cut || mat == ${MAT.water}. ? .45 : .08; // barg orqali nur o'tadi
+  vec3 light = sunC * max((ndl + soft) / (1. + soft), 0.) * shade
+    + mix(groundC, skyC, N.z * .5 + .5);
+  for (int i = 0; i < 2; i++) if (beam[i].w > 0.) { // mashina chiroqlari: konus
+    vec2 to = vP.xy - beam[i].xy; float far = to.x * beam[i].z - to.y * sqrt(1. - beam[i].z * beam[i].z), off = abs(to.x * sqrt(1. - beam[i].z * beam[i].z) + to.y * beam[i].z);
+    light += beamC.rgb * beam[i].w * smoothstep(-1., 5., far) * exp(-max(far, 0.) * .021) * smoothstep(1., .25, off / (2.6 + max(far, 0.) * .3)) * (.35 + .65 * max(N.z, 0.)) * exp(-max(vP.z - 3., 0.) * .25);
+  }
   vec3 col = base * light;
   float edge = pow(1. - max(dot(N, V), 0.), 3.);
-  col += edge * rim * mix(${vec(LIGHT.sky)}, ${vec(LIGHT.sun)} * .5, clamp(ndl * .5 + .6, 0., 1.)) * (.2 + base);
-  if (gloss > 0.) col += pow(max(dot(N, normalize(sun + V)), 0.), 36.) * gloss * shade * ${vec(LIGHT.sun)} * .4;
+  col += edge * rim * mix(skyC, sunC * .5, clamp(ndl * .5 + .6, 0., 1.)) * (.2 + base);
+  if (gloss > 0.) { // lak: quyosh dog'i va osmon aksi
+    vec3 R = reflect(-V, N);
+    col += pow(max(dot(N, normalize(sun + V)), 0.), 36.) * gloss * shade * sunC * .4;
+    col += gloss * .4 * mix(groundC, skyC * 1.2, smoothstep(-.15, .55, R.z)) * (.05 + .95 * edge);
+  }
   if (mat == ${MAT.water}.) {
     vec2 w = texture(noise, vP.xy * .021 + vec2(time * .012, 0.)).xy + texture(noise, vP.yx * .034 - vec2(time * .017, 0.)).yx - 1.;
-    col = mix(col, ${vec(LIGHT.sky)} * .9 + ${vec(LIGHT.sun)} * pow(max(w.x + w.y * .6, 0.), 2.) * .5, .7);
+    col = mix(col, skyC * .9 + sunC * pow(max(w.x + w.y * .6, 0.), 2.) * .5, .7);
   }
-  col += base * max(-vM.y, 0.);
+  col += base * (max(-vM.y, 0.) + lamp);
+  if (!cut) col += base * (1. - t.a) * beamC.a; // yonib turgan derazalar
   col = clamp(col * (2.51 * col + .03) / (col * (2.43 * col + .59) + .14), 0., 1.);
   col = pow(col, vec3(1. / 2.2));
-  float f = min(${LIGHT.fogMax}, 1. - exp(-max(dist - ${LIGHT.fogFrom}., 0.) * ${LIGHT.fog}));
+  float f = min(air.z, 1. - exp(-max(dist - air.y, 0.) * air.x));
   f *= mix(1., .75, clamp(vP.z / 40., 0., 1.));
   o = vec4(mix(col, haze(-V.xy, sun.xy), f * (1. - lit)), 1.);
 }`;
@@ -104,45 +127,56 @@ void main() {
 const DEPTH_FRAG = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec2 vUv; in vec2 vM; uniform sampler2DArray tex;
-void main() { if (vM.x > ${CUT}. - .5 && vM.x < ${MAT.water}. - .5 && texture(tex, vec3(vUv, floor(vM.x + .5))).a < .42) discard; }`;
+${CUT_FN}
+void main() { if (CUT(vM.x) && texture(tex, vec3(vUv, floor(vM.x + .5))).a < .42) discard; }`;
 
 const SKY_VERT = `#version 300 es
 out vec2 at;
 void main() { at = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(at, .99999, 1.); }`;
 const SKY_FRAG = `#version 300 es
 precision highp float;
-in vec2 at; out vec4 o; uniform sampler2D noise; uniform vec3 lens, sun; uniform vec2 turn; uniform float time;
+in vec2 at; out vec4 o; uniform sampler2D noise; uniform vec3 lens, sun; uniform vec4 turn, heaven; uniform float time;
 ${HAZE}
 float ridge(float a, float k, float row) {
   return texture(noise, vec2(a * k, row)).x * .7 + texture(noise, vec2(a * k * 4., row + .37)).x * .22 + texture(noise, vec2(a * k * 13., row + .71)).x * .08;
 }
 void main() {
   float s = at.x / lens.x, u = (at.y - lens.z) / lens.y;
-  vec3 d = normalize(vec3(turn.x * s + turn.y, turn.y * s - turn.x, u));
+  vec3 d = normalize(vec3(turn.x * s + turn.y * (turn.z + u * turn.w), turn.y * s - turn.x * (turn.z + u * turn.w), u * turn.z - turn.w));
   float e = d.z, px = fwidth(e) * 1.2;
   vec3 low = haze(d.xy, sun.xy);
-  vec3 col = mix(mix(low, mix(${color('gold')}, ${color('cream')}, .5), .62), ${color('peach')}, smoothstep(.02, .2, e));
-  col = mix(col, ${color('haze')}, smoothstep(.16, .46, e));
-  col = mix(col, ${color('night')} * 1.3, smoothstep(.38, .95, e));
+  vec3 col = mix(mix(low, mix(GOLD, CREAM, .5), .62), PEACH, smoothstep(.02, .2, e));
+  col = mix(col, HAZE_C, smoothstep(.16, .46, e));
+  col = mix(col, NIGHT * 1.3, smoothstep(.38, .95, e));
   // bulutlar: ikki qatlam, quyosh tomoni oltin
-  if (e > .03) {
+  if (e > .03 && heaven.x > 0.) {
     vec2 q = d.xy / (e + .16) * .11 + vec2(time * .0011, time * .0004);
     vec2 off = sun.xy * .012;
     float n = texture(noise, q).x * .62 + texture(noise, q * 2.7 + .3).x * .38, m = texture(noise, q + off).x * .62 + texture(noise, (q + off) * 2.7 + .3).x * .38;
-    float body = smoothstep(.5, .74, n) * smoothstep(.03, .16, e) * .85;
-    vec3 cloud = mix(mix(${color('haze')}, ${color('night')}, .22), mix(${color('cream')}, ${color('gold')}, .35), clamp((n - m) * 3.2 + .55, 0., 1.));
+    float body = smoothstep(.5, .74, n) * smoothstep(.03, .16, e) * heaven.x;
+    vec3 cloud = mix(mix(HAZE_C, NIGHT, .22), mix(CREAM, GOLD, .35), clamp((n - m) * 3.2 + .55, 0., 1.));
     col = mix(col, cloud, body);
+  }
+  if (heaven.z > 0. && e > 0.) { // yulduzlar
+    vec2 g = vec2(atan(d.y, d.x) * 60., e * 70.), c = floor(g); float r = fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.55);
+    vec2 at2 = fract(g) - .3 - .4 * vec2(fract(r * 91.7), fract(r * 37.3));
+    col += step(.86, r) * smoothstep(.13, .02, length(at2)) * (.35 + .65 * fract(r * 57.1)) * heaven.z * smoothstep(.04, .3, e);
+  }
+  if (heaven.w > 0.) { // quyosh yoki oy
+    float near = dot(d, sun);
+    col += GOLD * (pow(max(near, 0.), 260.) * .55 + pow(max(near, 0.), 24.) * .16) * heaven.w;
+    col = mix(col, CREAM * 1.1, smoothstep(.9986, .999, near) * heaven.w);
   }
   // tog'lar: uchta tizma, uzoqdagisi xira va sovuq
   float a = atan(d.y, d.x) / 6.28318;
-  for (int i = 0; i < 3; i++) {
+  if (heaven.y > 0.) for (int i = 0; i < 3; i++) {
     float fi = float(i), k = 2. + fi * 2., row = .11 + fi * .27;
-    float h = .035 + (.2 - fi * .05) * ridge(a, k, row) - fi * .012;
+    float h = (.035 + (.2 - fi * .05) * ridge(a, k, row) - fi * .012) * heaven.y;
     float down = h - e, b = a + down * (texture(noise, vec2(a * 9., row + .5)).x - .5) * .5; // qirralar pastga qiya tushadi
     float slope = (ridge(b + .0035, k, row) - ridge(b - .0035, k, row)) * sign(d.x * sun.y - d.y * sun.x);
     float rough = texture(noise, vec2(a * 40., e * 6.4 + row)).y - .5;
-    vec3 rock = mix(${color('haze')} * vec3(.62, .64, .86), mix(${color('peach')}, ${color('gold')}, .35) * .95, smoothstep(-.1, .13, slope * 1.1 + rough * .07));
-    if (i == 0) rock = mix(rock, ${color('cream')}, smoothstep(.0, .035, e - h + .045 + rough * .03) * .55);
+    vec3 rock = mix(HAZE_C * vec3(.62, .64, .86), mix(PEACH, GOLD, .35) * .95, smoothstep(-.1, .13, slope * 1.1 + rough * .07));
+    if (i == 0) rock = mix(rock, CREAM, smoothstep(.0, .035, e - h + .045 + rough * .03) * .55);
     rock = mix(rock, low, .5 - fi * .14 + .4 * (1. - smoothstep(0., h, e)));
     col = mix(col, rock, smoothstep(-px, px, h - e));
   }
@@ -313,6 +347,38 @@ export class Geo {
     this.loft(rings.map(([z, r]) => [x, y, z, r, r]), n, reps, tall);
   }
 
+  /** Halqalar ustiga teri tortadi. rings: har biri bir xil sondagi [x, y, z] nuqtalar; o'tkir burchaklar o'tkir qoladi. caps: uchlari yopiladi */
+  skin(rings, { reps = 2, tall = 14, caps = true, sharp = 0.72 } = {}) {
+    const K = rings.length, n = rings[0].length, mid = rings.map((r) => [0, 1, 2].map((j) => r.reduce((a, p) => a + p[j], 0) / n));
+    const at = (k, i) => rings[k][((i % n) + n) % n];
+    const face = (k, i) => { // to'rtburchak normali, tashqariga
+      if (k < 0 || k > K - 2) return null;
+      const a = at(k, i), b = at(k, i + 1), c = at(k + 1, i + 1), d = at(k + 1, i), u = [0, 1, 2].map((j) => c[j] - a[j]), v = [0, 1, 2].map((j) => d[j] - b[j]);
+      let m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const l = Math.hypot(...m) || 1, o = [0, 1, 2].map((j) => (a[j] + c[j] - mid[k][j] - mid[k + 1][j]));
+      const way = m[0] * o[0] + m[1] * o[1] + m[2] * o[2] < 0 ? -1 : 1;
+      return m.map((q) => q / l * way);
+    };
+    const faces = Array.from({ length: K + 1 }, (_, k) => Array.from({ length: n }, (__, i) => face(k - 1, i)));
+    const get = (k, i) => faces[k + 1][((i % n) + n) % n];
+    const corner = (k, i, own) => {
+      const s = [0, 0, 0];
+      for (const f of [get(k - 1, i - 1), get(k - 1, i), get(k, i - 1), get(k, i)]) if (f && f[0] * own[0] + f[1] * own[1] + f[2] * own[2] > sharp) for (let j = 0; j < 3; j++) s[j] += f[j];
+      const l = Math.hypot(...s) || 1, p = at(k, i);
+      this.v(...p, s[0] / l, s[1] / l, s[2] / l, i / n * reps, (mid[k][1] + mid[k][2]) / tall);
+    };
+    for (let k = 0; k + 1 < K; k++) for (let i = 0; i < n; i++) {
+      const own = get(k, i);
+      corner(k, i, own); corner(k, i + 1, own); corner(k + 1, i + 1, own);
+      corner(k, i, own); corner(k + 1, i + 1, own); corner(k + 1, i, own);
+    }
+    if (!caps) return;
+    for (const [k, o] of [[0, 1], [K - 1, K - 2]]) {
+      const d = [0, 1, 2].map((j) => mid[k][j] - mid[o][j]), l = Math.hypot(...d) || 1, m = d.map((v) => v / l);
+      for (let i = 0; i < n; i++) for (const p of [mid[k], at(k, i), at(k, i + 1)]) this.v(...p, ...m, p[0] / tall, p[2] / tall);
+    }
+  }
+
   /** Egri chiziq bo'ylab quvur. pts: [x, y, z, r] ketma-ket yozilgan tekis massiv; flat: ko'ndalang kesimi yassilanishi */
   tube(pts, count, sides, tall = 6, flat = 1) {
     for (let k = 0; k + 1 < count; k++) for (let i = 0; i < sides; i++) {
@@ -350,7 +416,9 @@ class Stage {
     this.point = { x: 0, y: 0, k: 0 };
     this.sparks = new Float32Array(FX_MAX * FX_FLOATS);
     this.fxCount = 0;
-    this.queue = Array.from({ length: 96 }, () => ({ mesh: null, model: mat4(), tint: [1, 1, 1], rim: 0, gloss: 0, shadow: false }));
+    this.beam = new Float32Array(8);
+    this.painted = new Set();
+    this.queue = Array.from({ length: 420 }, () => ({ mesh: null, model: mat4(), tint: [1, 1, 1], rim: 0, gloss: 0, shadow: 0, lamp: 0 }));
     this.queued = 0;
     this.draws = 0;
     if (!this.gl) return;
@@ -360,7 +428,9 @@ class Stage {
     });
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.level = null;
+      const had = [...this.painted];
       this.#textures();
+      this.need(had);
       this.#fxBuffer();
       for (const m of this.meshes) this.#upload(m);
       this.setQuality(this.q);
@@ -371,21 +441,43 @@ class Stage {
 
   #textures() {
     const { gl } = this;
-    this.images ??= makeTextures();
-    const { size, count, color: rgba, relief, noise } = this.images;
-    const load = (unit, target, data) => {
+    this.painted.clear();
+    this.maps = [0, 1].map((unit) => {
+      const tex = this.#texture(unit, gl.TEXTURE_2D_ARRAY);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, SIZE, SIZE, LAYERS);
+      return tex;
+    });
+    this.#texture(2, gl.TEXTURE_2D);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, SIZE, SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, noiseMap());
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  #texture(unit, target) {
+    const { gl } = this, tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(target, tex);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (sharp) gl.texParameteri(target, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    return tex;
+  }
+
+  /** Kerakli teksturalarni (MAT) bir marta chizib yuklaydi */
+  need(ids) {
+    const { gl } = this, fresh = ids.filter((id) => !this.painted.has(id));
+    if (!gl || !fresh.length) return;
+    for (const id of fresh) {
+      paintLayer(id).forEach((data, unit) => {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.maps[unit]);
+        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, id, SIZE, SIZE, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      });
+      this.painted.add(id);
+    }
+    for (const unit of [0, 1]) {
       gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(target, gl.createTexture());
-      if (target === gl.TEXTURE_2D) gl.texImage2D(target, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      else gl.texImage3D(target, 0, gl.RGBA8, size, size, count, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      gl.generateMipmap(target);
-      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
-      if (sharp) gl.texParameteri(target, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-    };
-    load(0, gl.TEXTURE_2D_ARRAY, rgba);
-    load(1, gl.TEXTURE_2D_ARRAY, relief);
-    load(2, gl.TEXTURE_2D, noise);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    }
   }
 
   #program(vert, frag) {
@@ -456,7 +548,9 @@ class Stage {
 
   /** live: har kadrda qayta yoziladigan shakl (kamon, bayroq) */
   mesh(geo, live = false) {
-    const m = { geo, live, n: geo.n, data: live ? geo.data : geo.data.slice(0, geo.n * FLOATS) };
+    let size = 0;
+    if (!live) for (let i = 0; i < geo.n * FLOATS; i++) if (i % FLOATS < 3) size = Math.max(size, Math.abs(geo.data[i]));
+    const m = { geo: live ? geo : null, size, live, n: geo.n, data: live ? geo.data : geo.data.slice(0, geo.n * FLOATS) };
     this.meshes.add(m);
     if (this.gl) this.#upload(m);
     return m;
@@ -489,12 +583,41 @@ class Stage {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.geo.data, 0, m.n * FLOATS);
   }
 
-  setSun(side) {
-    const [x, y, z] = LIGHT.dir, l = Math.hypot(x, y, z);
+  /** Yorug'lik: mood MOODS dan; far va near: soya tushadigan joylar [x, y, z, eni, bo'yi, chuqurligi] */
+  light(mood, far, near, side = 0) {
+    const [x, y, z] = mood.dir, l = Math.hypot(x, y, z);
+    this.mood = mood;
     this.sun = [x / l, (side ? -y : y) / l, z / l];
-    this.#sunView(this.farAt, 0, 0, -6, 66, 78, 120);
-    this.#sunView(this.nearAt, 0, side ? 32 : -32, 9, 27, 17, 40);
+    this.tones ??= new Float32Array(15);
+    TONES.forEach((n, i) => this.tones.set(rgb(mood[n]), i * 3));
+    this.shadeFar(...far);
+    this.shadeNear(...near);
+  }
+
+  shadeFar(...box) {
+    this.#sunView(this.farAt, ...box);
     this.stale = true;
+  }
+
+  shadeNear(...box) {
+    this.#sunView(this.nearAt, ...box);
+  }
+
+  /** i: 0..1; chiroq konusi (x, y) dan yaw tomonga; force: 0 o'chiq */
+  headlight(i, x, y, yaw, force) {
+    this.beam.set([x, y, Math.sin(yaw), force], i * 4);
+  }
+
+  #mood(at) {
+    const { gl, mood: m } = this;
+    gl.uniform3fv(at['tone[0]'], this.tones);
+    if (at.heaven) gl.uniform4f(at.heaven, m.clouds, m.hills, m.stars ?? 0, m.disc ?? 0);
+    if (!at.sunC) return;
+    gl.uniform3fv(at.sunC, m.sun);
+    gl.uniform3fv(at.skyC, m.sky);
+    gl.uniform3fv(at.groundC, m.ground);
+    gl.uniform4f(at.air, m.fog, m.fogFrom, m.fogMax, m.grain ? 1 : 0);
+    if (at.beamC) gl.uniform4f(at.beamC, 1.5, 1.3, 0.95, m.windows ?? 0);
   }
 
   #sunView(out, cx, cy, cz, wide, tall, deep) {
@@ -509,42 +632,47 @@ class Stage {
     out[15] = 1;
   }
 
-  /** gl3d.js dagi bilan bir xil proyeksiya: nishon chizig'i o'zgarmaydi */
-  begin(w, h, dpr, eye, yaw, horizon, zoom, time, breeze) {
+  /** pitch: ko'z pastga shuncha qaraydi (radian) */
+  begin(w, h, dpr, eye, yaw, horizon, zoom, time, breeze, pitch = 0) {
     const k = Math.min(dpr, this.q.dpr), cw = Math.round(w * k), ch = Math.round(h * k);
     if (this.canvas.width !== cw || this.canvas.height !== ch) Object.assign(this.canvas, { width: cw, height: ch });
     const fy = lensOf(w, h) * zoom;
-    Object.assign(this, { w, h, eye, time, breeze, cos: Math.cos(yaw), sin: Math.sin(yaw), fy, fx: fy * h / w, up: 1 - 2 * horizon, queued: 0, handFrom: 0 });
+    Object.assign(this, { w, h, eye, time, breeze, cos: Math.cos(yaw), sin: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), fy, fx: fy * h / w, up: 1 - 2 * horizon, queued: 0, handFrom: 0 });
+    this.beam.fill(0);
     this.#look(this.view, this.fx, fy, this.up);
   }
 
-  #look(m, fx, fy, up) {
+  #look(m, fx, fy, up, cp = this.cp, sp = this.sp) {
     const { cos, sin, eye } = this, A = (FAR + NEAR) / (FAR - NEAR), B = 2 * FAR * NEAR / (FAR - NEAR);
-    const far = -(eye.x * sin - eye.y * cos);
+    // oldinga (f) va tepaga (t) yo'nalishlar
+    const f0 = sin * cp, f1 = -cos * cp, f2 = -sp, t0 = sin * sp, t1 = -cos * sp, t2 = cp;
+    const far = -(eye.x * f0 + eye.y * f1 + eye.z * f2), top = -(eye.x * t0 + eye.y * t1 + eye.z * t2);
     m[0] = fx * cos; m[4] = fx * sin; m[8] = 0; m[12] = -fx * (eye.x * cos + eye.y * sin);
-    m[1] = up * sin; m[5] = -up * cos; m[9] = fy; m[13] = up * far - fy * eye.z;
-    m[2] = A * sin; m[6] = -A * cos; m[10] = 0; m[14] = A * far - B;
-    m[3] = sin; m[7] = -cos; m[11] = 0; m[15] = far;
+    m[1] = fy * t0 + up * f0; m[5] = fy * t1 + up * f1; m[9] = fy * t2 + up * f2; m[13] = fy * top + up * far;
+    m[2] = A * f0; m[6] = A * f1; m[10] = A * f2; m[14] = A * far - B;
+    m[3] = f0; m[7] = f1; m[11] = f2; m[15] = far;
   }
 
   /** Dunyo nuqtasi -> ekran. Natija umumiy obyekt: darhol o'qib olinsin */
   project(x, y, z) {
-    const { eye, cos, sin, w, h, point } = this, dx = x - eye.x, dy = y - eye.y, depth = dx * sin - dy * cos;
+    const { eye, cos, sin, cp, sp, w, h, point } = this, dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, flat = dx * sin - dy * cos, depth = flat * cp - dz * sp;
     if (depth < NEAR) return null;
     point.x = (1 + (dx * cos + dy * sin) * this.fx / depth) * w / 2;
-    point.y = (1 - (z - eye.z) * this.fy / depth - this.up) * h / 2;
+    point.y = (1 - (dz * cp + flat * sp) * this.fy / depth - this.up) * h / 2;
     point.k = this.fx * w / 2 / depth;
+    point.depth = depth;
     return point;
   }
 
-  /** Navbatga qo'yadi va matritsasini qaytaradi: chaqiruvchi uni to'ldiradi */
-  put(mesh, tint = null, rim = 0, gloss = 0, shadow = false) {
+  /** Navbatga qo'yadi (shadow: 1 har kadrda soya soladi, 2 qimirlamaydigan narsa: faqat stale bo'lganda, lamp: xona chirog'i) va matritsasini qaytaradi: chaqiruvchi uni to'ldiradi */
+  put(mesh, tint = null, rim = 0, gloss = 0, shadow = 0, lamp = 0) {
     const q = this.queue[Math.min(this.queued++, this.queue.length - 1)];
     q.mesh = mesh;
     q.tint = tint ?? WHITE;
     q.rim = rim;
     q.gloss = gloss;
     q.shadow = shadow;
+    q.lamp = lamp;
     return q.model;
   }
 
@@ -569,6 +697,7 @@ class Stage {
       gl.uniform3fv(at.tint, item.tint);
       gl.uniform1f(at.rim, item.rim);
       gl.uniform1f(at.gloss, item.gloss);
+      gl.uniform1f(at.lamp, item.lamp);
     }
     gl.bindVertexArray(item.mesh.vao);
     gl.drawArrays(gl.TRIANGLES, 0, item.mesh.n);
@@ -595,10 +724,11 @@ class Stage {
         gl.bindVertexArray(m.vao);
         gl.drawArrays(gl.TRIANGLES, 0, m.n);
       }
+      for (let i = 0; i < this.handFrom; i++) if (this.queue[i].shadow === 2) this.#run(depth, this.queue[i]);
       this.stale = false;
     }
     pass(this.nearMap, this.nearAt);
-    for (let i = 0; i < this.handFrom; i++) if (this.queue[i].shadow) this.#run(depth, this.queue[i]);
+    for (let i = 0; i < this.handFrom; i++) if (this.queue[i].shadow && this.queue[i].shadow !== 2) this.#run(depth, this.queue[i]);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -625,6 +755,9 @@ class Stage {
     gl.uniform1f(main.time, this.time);
     gl.uniform2fv(main.breeze, this.breeze);
     gl.uniform1f(main.lit, 0);
+    gl.uniform1f(main.lamp, 0);
+    this.#mood(main);
+    if (main['beam[0]']) gl.uniform4fv(main['beam[0]'], this.beam);
     if (this.farMap) {
       gl.uniformMatrix4fv(main.farAt, false, this.farAt);
       gl.uniformMatrix4fv(main.nearAt, false, this.nearAt);
@@ -642,7 +775,8 @@ class Stage {
 
     gl.useProgram(sky.id);
     gl.uniform3f(sky.lens, this.fx, this.fy, this.up);
-    gl.uniform2f(sky.turn, this.cos, this.sin);
+    this.#mood(sky);
+    gl.uniform4f(sky.turn, this.cos, this.sin, this.cp, this.sp);
     gl.uniform3fv(sky.sun, sun);
     gl.uniform1f(sky.time, this.time);
     gl.bindVertexArray(this.fxVao); // nuqtalari ishlatilmaydi
@@ -668,7 +802,7 @@ class Stage {
     if (this.queued > this.handFrom) { // qo'l va kamon hamma narsaning ustida
       gl.clear(gl.DEPTH_BUFFER_BIT);
       const fy = Math.min(lensOf(this.w, this.h) * 1.5, HAND_ZOOM); // keng ekranda kattalashib ketmasin
-      this.#look(this.hand, fy * this.h / this.w, fy, HAND_UP);
+      this.#look(this.hand, fy * this.h / this.w, fy, HAND_UP, 1, 0);
       gl.useProgram(main.id);
       gl.uniformMatrix4fv(main.view, false, this.hand);
       gl.uniform1f(main.lit, 1);
@@ -680,4 +814,4 @@ const WHITE = [1, 1, 1];
 const HAND_ZOOM = 0.95, HAND_UP = 0.14; // HAND_UP = 1 - 2 * nishonning ekrandagi balandligi
 
 let stage = null;
-export const archerStage = () => (stage ??= new Stage());
+export const theStage = () => (stage ??= new Stage());

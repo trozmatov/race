@@ -397,7 +397,7 @@ input::placeholder { color: #7485a8; font-weight: 500; }
 [data-screen="duel"][data-game="kamon"] .reactions button { width: 38px; height: 38px; font-size: 21px; }
 @media (max-width: 350px) { .archer-pad button { width: 62px; height: 62px; } }
 
-/* Kamon: "Oltin soat" uslubi. Ranglari archerstyle.js dan keladi (--k-*) */
+/* Kamon: "Oltin soat" uslubi. Ranglari grafika.js dan keladi (--k-*) */
 .grafika { display: none; grid-template-columns: auto repeat(4, 1fr); align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
 .grafika button { min-height: 40px; padding: 2px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-weight: 700; font-size: 13px; color: var(--text); }
 .grafika button[aria-pressed="true"] { border-color: var(--yellow); }

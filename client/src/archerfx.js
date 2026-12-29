@@ -1,28 +1,17 @@
 // Zarralar va suzuvchi yozuvlar. Hammasi oldindan ajratilgan joyda yashaydi: o'yin paytida yangi obyekt yaratilmaydi.
-import { FX_MAX, rgb, SHAPE } from './archergl.js';
-import { FX, PALETTE } from './archerstyle.js';
+import { rgb, SHAPE } from './stage.js';
+import { rnd, Sparks } from './sparks.js';
+import { FX, PALETTE } from './grafika.js';
 
-const N = FX_MAX - 60, F = 16; // x y z vx vy vz hayot umr o'lcham burilish aylanish shakl nur r g b
 const C = Object.fromEntries(Object.entries(PALETTE).map(([k, v]) => [k, rgb(v)]));
-const rnd = (a, b) => a + Math.random() * (b - a);
 
-export class ArcherFx {
+export class ArcherFx extends Sparks {
   constructor() {
-    this.p = new Float32Array(N * F);
-    this.next = 0;
+    super();
     this.pops = Array.from({ length: 6 }, () => ({ life: 0, x: 0, y: 0, z: 0, text: '', big: false }));
     this.slow = 0;
     this.amount = 1;
     this.motes = Array.from({ length: FX.motes }, (_, i) => ({ x: rnd(-24, 24), y: rnd(-24, 24), z: rnd(0, 24), a: rnd(0, 6), leaf: i % 3 === 0 }));
-  }
-
-  spawn(x, y, z, speed, up, life, size, shape, add, c, spin = 0) {
-    const a = Math.random() * Math.PI * 2, b = Math.acos(rnd(-1, 1)), v = speed * rnd(0.35, 1), o = this.next * F, { p } = this;
-    this.next = (this.next + 1) % N;
-    p[o] = x; p[o + 1] = y; p[o + 2] = z;
-    p[o + 3] = Math.cos(a) * Math.sin(b) * v; p[o + 4] = Math.sin(a) * Math.sin(b) * v; p[o + 5] = Math.cos(b) * v + up;
-    p[o + 6] = p[o + 7] = life * rnd(0.6, 1); p[o + 8] = size * rnd(0.6, 1.3); p[o + 9] = Math.random() * 6; p[o + 10] = spin * rnd(-1, 1);
-    p[o + 11] = shape; p[o + 12] = add; p[o + 13] = c[0]; p[o + 14] = c[1]; p[o + 15] = c[2];
   }
 
   #ring(x, y, z, size, c) {
@@ -68,20 +57,8 @@ export class ArcherFx {
   /** Zarralarni suradi va stage ga beradi. wind: dunyo x bo'ylab */
   step(stage, dt, wind, calm) {
     this.slow = Math.max(0, this.slow - dt);
-    const d = this.slow ? dt * FX.slowRate : dt, { p } = this;
-    for (let i = 0; i < N; i++) {
-      const o = i * F;
-      if (p[o + 6] <= 0) continue;
-      p[o + 6] -= d;
-      const k = Math.max(0, p[o + 6] / p[o + 7]), soft = p[o + 11] === SHAPE.soft, ring = p[o + 11] === SHAPE.ring, drag = Math.exp(-d * (soft ? 2.6 : 1.3));
-      p[o + 3] = p[o + 3] * drag + wind * 0.35 * d;
-      p[o + 4] *= drag;
-      p[o + 5] = p[o + 5] * drag - (soft || ring ? 0 : 13) * d;
-      for (let j = 0; j < 3; j++) p[o + j] += p[o + 3 + j] * d;
-      p[o + 9] += p[o + 10] * d;
-      const size = p[o + 8] * (soft ? 1.6 - k * 0.8 : ring ? 1 - k * k * 0.8 : 1);
-      stage.particle(p[o], p[o + 1], p[o + 2], p[o], p[o + 1], p[o + 2], size, p[o + 9], p[o + 11], p[o + 12], p[o + 13], p[o + 14], p[o + 15], soft ? k * 0.45 : ring ? k * 0.5 : Math.min(1, k * 2.5));
-    }
+    const d = this.slow ? dt * FX.slowRate : dt;
+    this.flow(stage, d, wind);
     if (calm) return;
     for (let i = 0; i < this.motes.length * this.amount; i++) { // havodagi barg va changlar
       const m = this.motes[i];
